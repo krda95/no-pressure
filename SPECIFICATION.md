@@ -128,7 +128,7 @@ Compute consistent game and room totals from the score ledger (or maintain total
 - Landing: create room / join room.
 - Create/join: password, nickname, team choice as appropriate; clear error feedback.
 - Lobby: two teams, neutral host, invite link/QR, admin actions, cumulative scores.
-- Room navigation uses Lobby / Wyniki tabs (Gra / Wyniki during an active game), with keyboard navigation and linked tab panels. Results replace the activity view rather than being appended beneath it. Preserve the setup draft and wheel result when switching tabs. Rare administrator-only room settings live under a discreet ellipsis button beside the tabs, separate from the next-game picker. Close settings on outside click, Escape or tab change; clear the password draft when closing.
+- Room navigation uses Lobby / Wyniki tabs (Gra / Wyniki during an active game), with keyboard navigation and linked tab panels. Results replace the activity view rather than being appended beneath it. Preserve the setup draft and wheel result when switching tabs. Rare administrator-only room settings live under a discreet gear button beside the tabs, separate from the next-game picker. Keep the end-room action inside this menu with its existing confirmation, including during an active game; do not show it as a separate footer action. Close settings on outside click, Escape or tab change; clear the password draft when closing. Routine game-state broadcasts must not close an open settings menu.
 - Game setup and initial card generation state.
 - Running game: active-player secret view; other-player guessing/score/timer view; administrator controls.
 - Turn review: per-card outcomes, corrections, confirm.

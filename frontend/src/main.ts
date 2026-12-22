@@ -103,8 +103,9 @@ class App implements OnInit, OnDestroy {
       const msg=JSON.parse(event.data);
       if(msg.type==='state'){
         this.offset=msg.room.serverTime-Date.now()/1000;this.now.set(Date.now()/1000);
+        const previousGameId=this.room()?.game?.id;
         this.room.set(msg.room);this.connected.set(true);
-        if(msg.room.game||msg.room.admin!==msg.room.me)this.closeRoomSettings();
+        if(msg.room.game?.id!==previousGameId||msg.room.admin!==msg.room.me)this.closeRoomSettings();
         if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
       }else if(msg.type==='error'){this.clearPending();this.error.set(msg.message);}
       else if(msg.type==='closed'){this.reset(msg.message);}
