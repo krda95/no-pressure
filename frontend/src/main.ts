@@ -1,0 +1,144 @@
+import { Component, OnInit, OnDestroy, signal, computed } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { FormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
+
+type Team = 'yellow' | 'red';
+interface Player { id:string; nickname:string; team:Team|'neutral'; connected:boolean; waiting:boolean }
+interface Card { id:string; word:string; forbidden_words:string[] }
+interface Attempt { card:Card; outcome:string; points:number; team:Team; corrections:unknown[] }
+interface Slot { id:string; player:string; playerName:string; team:Team; round:number }
+interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
+interface Config { rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
+interface Summary { id:string; config:Config; scores:Record<Team,number>; turns:Turn[] }
+interface Game { id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
+interface Room { id:string; me:string; admin:string; players:Player[]; scores:Record<Team,number>; games:Summary[]; game:Game|null; serverTime:number }
+interface Session { roomId:string; token:string }
+
+@Component({
+  selector:'app-root', imports:[FormsModule,NgTemplateOutlet], templateUrl:'./app.html'
+})
+class App implements OnInit, OnDestroy {
+  room=signal<Room|null>(null);
+  game=computed(()=>this.room()?.game ?? null);
+  admin=computed(()=>this.room()?.me===this.room()?.admin && !!this.room());
+  connected=signal(false);
+  error=signal('');
+  busy=signal(false);
+  session=signal<Session|null>(null);
+  now=signal(Date.now()/1000);
+  offset=0;
+  remaining=computed(()=>{const t=this.game()?.turn; return Math.max(0,Math.ceil(t?.deadline!=null?t.deadline-this.now()-this.offset:t?.remaining??0));});
+  progress=computed(()=>{const g=this.game(),t=g?.turn;if(!g||!t)return 0;const left=t.deadline!=null?t.deadline-this.now()-this.offset:t.remaining;return Math.min(1,Math.max(0,left/(g.config.duration||1)));});
+  active=computed(()=>this.game()?.turn?.player===this.room()?.me);
+  teams:Team[]=['yellow','red'];
+  categories=['General','Animals','Food','Travel','Movies','Sports','Science','Music','Everyday life'];
+  difficulties=['Easy','Medium','Hard','Mixed'];
+  config:Config={rounds:5,duration:60,category:'General',difficulty:'Medium',language:'pl',mode:'team'};
+  category='General'; customCategory='';
+  joinId=new URLSearchParams(location.search).get('room')??'';
+  page:'landing'|'create'|'join'=this.joinId?'join':'landing';
+  nickname=''; password=''; team:Team|'neutral'='yellow';
+  newPassword=''; showSetup=false; showResults=false; showOrder=false;
+  step=0; stepDir:'fwd'|'back'='fwd'; openPlayer:string|null=null;
+  inviteCopied=signal(false);
+  inviteOrigin=signal(location.origin);
+  pending=signal<{cardId:string;outcome:string}|null>(null);
+  private pendingTimer?:ReturnType<typeof setTimeout>;
+  private ws?:WebSocket;
+  private refresh?:ReturnType<typeof setInterval>;
+  private reconnect?:ReturnType<typeof setTimeout>;
+  private destroyed=false;
+  ngOnInit(){
+    this.refresh=setInterval(()=>this.now.set(Date.now()/1000),200);
+    fetch('/api/options').then(r=>{if(!r.ok)throw Error();return r.json();}).then(o=>{this.categories=o.categories;this.difficulties=o.difficulties;this.config=o.defaults;if(o.inviteOrigin)this.inviteOrigin.set(o.inviteOrigin);}).catch(()=>{});
+    try{
+      const cached=JSON.parse(sessionStorage.getItem('party-session')??'null') as Session|null;
+      if(cached && (!this.joinId || this.joinId===cached.roomId)){this.session.set(cached);this.connect();}
+    }catch{sessionStorage.removeItem('party-session');}
+  }
+  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.reconnect);this.ws?.close();}
+  async enter(){
+    this.error.set('');this.busy.set(true);
+    try{
+      const url=this.page==='create'?'/api/rooms':'/api/rooms/'+encodeURIComponent(this.joinId.trim())+'/join';
+      const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:this.nickname,password:this.password,team:this.team})});
+      const data=await response.json();
+      if(!response.ok) throw Error(typeof data.detail==='string'?data.detail:'Sprawdź dane formularza.');
+      this.session.set(data);sessionStorage.setItem('party-session',JSON.stringify(data));
+      this.password='';this.connect();
+    }catch(e){this.error.set(e instanceof Error?e.message:'Nie udało się połączyć.');}
+    finally{this.busy.set(false);}
+  }
+  connect(){
+    const s=this.session();if(!s||this.destroyed)return;
+    const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+s.roomId);
+    this.ws=ws;
+    ws.onopen=()=>ws.send(JSON.stringify({token:s.token}));
+    ws.onmessage=event=>{
+      if(this.ws!==ws)return;
+      const msg=JSON.parse(event.data);
+      if(msg.type==='state'){
+        this.offset=msg.room.serverTime-Date.now()/1000;this.now.set(Date.now()/1000);
+        this.room.set(msg.room);this.connected.set(true);
+        if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
+      }else if(msg.type==='error'){this.clearPending();this.error.set(msg.message);}
+      else if(msg.type==='closed'){this.reset(msg.message);}
+    };
+    ws.onclose=()=>{
+      if(this.ws!==ws)return;
+      this.connected.set(false);
+      if(this.session()&&!this.destroyed)this.reconnect=setTimeout(()=>this.connect(),1200);
+    };
+  }
+  reset(message=''){
+    const ws=this.ws;this.ws=undefined;ws?.close();clearTimeout(this.reconnect);
+    this.room.set(null);this.session.set(null);this.connected.set(false);
+    sessionStorage.removeItem('party-session');this.page='landing';this.showSetup=false;this.showResults=false;this.error.set(message);
+  }
+  send(action:string, fields:Record<string,unknown>={}){
+    this.error.set('');
+    if(this.ws?.readyState!==WebSocket.OPEN||!this.connected()){this.error.set('Brak połączenia.');return;}
+    this.ws.send(JSON.stringify({action,...fields}));
+  }
+  setup(){
+    this.send('setup',{config:{...this.config,category:this.category==='custom'?this.customCategory.trim():this.category}});
+    this.showSetup=false;
+  }
+  openSetup(){this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  go(d:number){this.stepDir=d>0?'fwd':'back';this.step=Math.min(2,Math.max(0,this.step+d));}
+  stepValid(){
+    const c=this.config,int=(v:unknown,lo:number,hi:number)=>Number.isInteger(v)&&(v as number)>=lo&&(v as number)<=hi;
+    if(this.step===0)return int(c.rounds,1,20)&&int(c.duration,5,300);
+    if(this.step===1)return this.category!=='custom'||!!this.customCategory.trim();
+    return true;
+  }
+  moves(p:Player):(Team|'neutral')[]{return (['yellow','red','neutral'] as const).filter(t=>t!==p.team&&(t!=='neutral'||p.id===this.room()?.admin));}
+  name(id:string){return this.room()?.players.find(p=>p.id===id)?.nickname??'Gracz';}
+  label(team:string){return team==='yellow'?'Żółci':team==='red'?'Czerwoni':'Prowadzący';}
+  players(team:string){return this.room()?.players.filter(p=>p.team===team)??[];}
+  invite(){const url=new URL(this.inviteOrigin());url.searchParams.set('room',this.room()?.id??'');return url.toString();}
+  async copyInvite(){
+    try{if(navigator.clipboard)await navigator.clipboard.writeText(this.invite());else{const el=document.createElement('textarea');el.value=this.invite();document.body.appendChild(el);el.select();if(!document.execCommand('copy'))throw Error();el.remove();}this.inviteCopied.set(true);setTimeout(()=>this.inviteCopied.set(false),1800);}catch{this.error.set('Skopiuj link ręcznie.');}
+  }
+  resolve(outcome:string,team?:Team){
+    const t=this.game()?.turn;if(!t?.cardId||this.pending()||!this.connected())return;
+    this.pending.set({cardId:t.cardId,outcome});
+    navigator.vibrate?.(outcome==='correct'?12:outcome==='violation'?[20,40,20]:8);
+    this.send('resolve',{turnId:t.id,cardId:t.cardId,outcome,team});
+    clearTimeout(this.pendingTimer);this.pendingTimer=setTimeout(()=>this.clearPending(),3000);
+  }
+  clearPending(){clearTimeout(this.pendingTimer);this.pending.set(null);}
+  correct(a:Attempt,points:number,team:Team){this.send('correct',{turnId:this.game()?.turn?.id,cardId:a.card.id,points,team});}
+  winner(s:Record<Team,number>){return s.yellow===s.red?'Remis':this.label(s.yellow>s.red?'yellow':'red')+' wygrywają';}
+  preview(){if(this.game()?.preview||confirm("Podgląd zdradzi hasła przed rozpoczęciem gry. Kontynuować?"))this.send("preview");}
+  close(){if(confirm('Zakończyć pokój? Wszystkie dane zostaną bezpowrotnie usunięte.'))this.send('close');}
+  remove(p:Player){if(confirm('Usunąć '+p.nickname+'?'))this.send('remove',{player:p.id});}
+  transfer(p:Player){if(confirm('Przekazać rolę administratora: '+p.nickname+'?'))this.send('transfer',{player:p.id});}
+  future(){const g=this.game();return g?g.plan.slice(g.index+(g.turn?1:0)):[];}
+  move(i:number,dir:number){
+    const slots=this.future();const other=i+dir*2;if(other<0||other>=slots.length)return;
+    const ids=slots.map(s=>s.player);[ids[i],ids[other]]=[ids[other],ids[i]];this.send('reorder',{players:ids});
+  }
+}
+bootstrapApplication(App).catch(console.error);

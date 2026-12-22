@@ -1,0 +1,21 @@
+name: party-games
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      LAN_IP: ${LAN_IP:-}
+      PUBLIC_PORT: ${PORT:-8080}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+    depends_on:
+      - redis
+  frontend:
+    build: ./frontend
+    ports:
+      - "${PORT:-8080}:80"
+    depends_on:
+      - backend

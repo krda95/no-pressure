@@ -1,0 +1,174 @@
+# No Pressure — MVP specification
+
+Status: agreed product scope and initial implementation plan, 2026-12-22.
+Product name: No Pressure.
+
+## 1. Product goal and delivery strategy
+
+Build a mobile-first multiplayer party-game web application for people on the same local network. Up to 20 participants join a room from their own browsers without creating accounts. One administrator coordinates a sequence of team-based mini-games. AI generates the word cards for every game.
+
+Deliver a complete, manually playable Forbidden Words (Taboo-style) experience, including scoring, summaries and room lifecycle, before implementing Letter Game. Keep infrastructure, abstractions, and automated tests deliberately minimal. The primary manual test setup is one laptop and one phone (two human players, one per team, with one also serving as administrator). No integration or automated end-to-end tests for MVP.
+
+## 2. Technology and runtime
+
+- Frontend: Angular, TypeScript, mobile-first responsive UI.
+- Backend: Python, FastAPI.
+- HTTP REST for ordinary operations and WebSocket for live room state, commands and events.
+- Redis for active room state, serialized as JSON using ordinary Redis operations; no RedisJSON requirement.
+- JSON files for categories, difficulty choices and game defaults; text files for per-game prompt templates.
+- Environment variables for API keys, model selection, deployment settings and backend limits.
+- OpenAI as the first AI provider, behind a small provider interface; validate generated responses with Pydantic.
+- Docker Compose for frontend, backend and Redis. Support host access from phones on the same LAN using the laptop's local IP address. Serve REST/WebSocket through the frontend origin or a reverse proxy so LAN clients do not need a separate backend address. No public deployment in MVP.
+- Keep secrets out of frontend, version control and logs; provide a sample environment file without credentials.
+- No SQL database, persistent historical archive, account system, global leaderboard, or admin dashboard for the entire application.
+
+A future SQL store (e.g. Supabase/PostgreSQL) can archive completed rooms; this is not implemented now. Use a small room repository boundary so the game engine is not coupled to Redis commands. Avoid unnecessary microservices or generalized infrastructure.
+
+## 3. Room and participants
+
+- Room is a container for players, two teams (Yellow and Red), multiple successive games and aggregate scores.
+- The creator selects a room password and automatically becomes its single administrator.
+- A generated six-digit Room ID uniquely identifies an active room. Use an invite link or QR code to open the join screen; ask for password and nickname separately.
+- Maximum 20 connected/registered room participants, including the administrator. Use a server-generated participant ID and private session credential, not nickname, for identity and reconnect. Do not expose passwords or credentials to others.
+- Players select Yellow or Red. Administrator may join either team or remain a neutral non-playing host. Neutral host is not included in the turn order.
+- Allow unequal teams. At least one playing member per team is required to start a game, so 1v1 is fully supported.
+- Lobby displays participants, team membership, connection state and administrator.
+- Administrator can move participants between teams before a game, remove participants, change the room password, transfer the administrator role to one connected participant and end the room.
+- During a game, new participants can join as waiting spectators and participate in the next game; team changes are disabled until the lobby. Players may leave; disconnected players keep their identity and queue position while the room exists.
+- Browser refresh and temporary connection loss restore the same participant and current, authorized state. Reconnecting does not create another player. Admin authority must be verified server-side.
+- If an active player or administrator disconnects during a running turn, pause it. Admin can resume when appropriate, or skip an unavailable player. Do not automatically elect another administrator.
+- Inactivity expiry defaults to 60 minutes, configurable on backend. Meaningful user/game commands refresh activity; background heartbeats and passive viewers do not keep an abandoned room alive forever. Expiry or explicit room closure ends access and deletes the Redis room state. There is no post-expiry history or recovery in MVP.
+
+## 4. Game configuration and game lifecycle
+
+Before each game, administrator selects:
+- Game: Forbidden Words (first milestone), later Letter Game.
+- Number of rounds (default 5), positive and bounded by backend validation.
+- Turn duration (default 60 seconds), bounded by backend validation.
+- Category: one predefined category or a custom category, default General.
+- Difficulty: Easy, Medium (default), Hard, Mixed.
+- Language: Polish (default) or English.
+- Guessing mode: Team only (default) or All players.
+- Letter Game only: allowed letter, default P.
+
+A round consists of exactly one turn per team. Teams alternate, beginning with a randomly selected team. Shuffle player order separately within each team, rotate through that order, and wrap around when exhausted. The administrator can change future turn order, preserving equal planned turns for each team. A neutral administrator is never selected.
+
+Game flow:
+1. Choose configuration; generate and validate first card batch.
+2. Show ready state; optionally allow administrator to preview generated cards.
+3. Display next player and team; administrator manually starts the turn.
+4. Server starts authoritative timer and reveals first card to active player.
+5. Correct/skip/violation resolves current card and immediately advances to next card.
+6. Timer expiry ends turn automatically; administrator can also end a turn early or pause/resume.
+7. Display review with attempted cards, editable outcomes and scoring team. Administrator confirms.
+8. Proceed to next turn; repeat until rounds complete.
+9. Display game summary; administrator returns to lobby and can start the next game in the same room.
+10. Show cumulative room score and scores of completed mini-games. Do not reset aggregate score between games.
+
+Suggested game states: CONFIGURING, GENERATING, READY, BETWEEN_TURNS, TURN_ACTIVE, TURN_PAUSED, TURN_REVIEW, GAME_FINISHED. Room states can be LOBBY, IN_GAME and CLOSED. States and actions are enforced by the backend, not UI visibility.
+
+## 5. Rules and scoring
+
+### Shared rules
+- Correct: +1. Skip: -1. Violation: -1. Unresolved card at timeout or early turn end: 0.
+- Team only: only the describing player's team guesses and receives correct-answer points.
+- All players: either team guesses; the active player or administrator explicitly selects the team that guessed correctly.
+- Skip and violation always penalize the describing player's team regardless of guessing mode.
+- Team totals may be negative; no score floor.
+- Both active player and administrator may mark correct or skip/violation. Other participants cannot.
+- Resolve each card exactly once, including when two clients act at the same time. Server rejects stale turn/card IDs and duplicate resolution. Only one next card is issued.
+- Admin may correct any outcome (-1, 0, +1) and credited team at turn review. Keep an audit of score changes within the active room. Review confirmation finalizes the turn and updates cumulative results; no double counting.
+- Pause freezes server time and hides the active card (including any revealed admin copy). Resume restores remaining time and the same card. Timer belongs to backend; clients display a synchronized countdown.
+- All players see team scores, active player/team, remaining time and round/turn progress, not the secret card.
+- Administrator sees secret card only after an explicit reveal request, unless they are the active player. Reveal resets on each new card. Card payload is not included in unauthorized WebSocket messages, room snapshots or client stores. Pre-game card preview is optional, hidden by default; admin knowingly sacrifices surprise by opening it.
+
+### Forbidden Words (Taboo-style)
+The active player describes a single-word target without saying it or the three generated forbidden words. Other eligible players guess verbally; no typed answers or automatic speech evaluation. Mark violations manually. Exactly three forbidden words per card.
+
+### Letter Game (second milestone)
+The active player describes a single-word target using only spoken words that begin with the configured letter (default P), without saying the target itself. Other eligible players guess verbally, with no restriction on their guesses. Mark violations manually. Share the game engine, turn lifecycle and scoring with Forbidden Words.
+
+## 6. AI card generation
+
+- Generate all cards with AI, not a static fallback word list. Card targets must be single words, appropriate to selected language, category and difficulty.
+- Forbidden Words response: JSON object with cards array; each card has word and forbidden_words (exactly three distinct, relevant, nonempty entries, different from target).
+- Letter Game response: JSON object with cards array; each card has word. Prompt includes allowed letter and asks for targets that can reasonably be described with that letter.
+- Provider API returns structured data; the game module supplies prompt template, variables and response schema. API secret is server-only.
+- Generate an initial batch of 30 valid cards before enabling start; replenish in background in batches of 30 when unused queue falls below 15. Both thresholds are configurable. Only one refill may run per game at once.
+- Normalize target words (Unicode normalization, case-insensitive comparison and whitespace trim); reject multiword/empty targets and duplicates within a batch or across the entire room, including previously generated but unused cards. Keep a room-level registry until expiry.
+- Include previously generated words (or relevant bounded exclusions) in next prompt; backend deduplication remains authoritative. Never trust prompts alone.
+- Game-specific validation and relevance instructions; bounded retries for malformed responses, insufficient valid cards, network failures or provider errors. Do not block the entire server during AI requests.
+- No new turn until first batch is ready. Initial failure shows recoverable error and retry to administrator.
+- Refill failure: continue with remaining cards; retry with sensible bounds. If queue empties mid-turn, pause without consuming turn time, show waiting status, and allow admin to resume after cards arrive. No penalty for provider failure.
+- Unused cards do not transfer to subsequent games, but their normalized targets remain excluded within the room.
+- Admin may optionally inspect generated cards (including forbidden words) before starting; do not make previews visible to regular participants.
+
+## 7. Data model and state storage
+
+Use compact JSON room state in Redis for MVP. Conceptual entities (not SQL tables):
+- Room: ID, status, password hash, administrator ID, activity/expiry metadata, teams, games, room-level normalized generated target registry.
+- Player: ID, nickname, team or neutral role, connection status, reconnect credential reference.
+- Game: ID/type, configuration, state, planned turns, card queue, score totals.
+- Turn: ID, player/team, round, state, authoritative time/deadline, remaining duration when paused, chronological card attempts.
+- Card: ID, word, game-specific private data.
+- CardAttempt: card ID, outcome, points, credited team, resolver and correction history.
+- ScoreEvent: resolved attempt or correction delta linked to a turn/game.
+
+Compute consistent game and room totals from the score ledger (or maintain totals atomically with the ledger). Use a per-room serialized mutation/atomic Redis operation so concurrent actions cannot lose updates. Keep Redis TTL and related keys consistent. Room expiry must remove all sensitive room data. There is no external archival write in MVP.
+
+## 8. Frontend screens
+
+- Landing: create room / join room.
+- Create/join: password, nickname, team choice as appropriate; clear error feedback.
+- Lobby: two teams, neutral host, invite link/QR, admin actions, cumulative scores.
+- Game setup and initial card generation state.
+- Running game: active-player secret view; other-player guessing/score/timer view; administrator controls.
+- Turn review: per-card outcomes, corrections, confirm.
+- Game summary: Yellow and Red scores, winner or draw, round/turn breakdown and cumulative room score. Admin can return to lobby/new game.
+- Room results: cumulative winner or draw, per-game results, participant list, revealed played cards as appropriate after each game; available only while room exists. End room action must be explicit, with confirmation explaining that all data will be lost.
+- Connection recovery, expired-room and provider-error states.
+
+Mobile-first layout with large touch targets, responsive desktop display, visible timer, team colors plus text labels, no unnecessary animation or decoration.
+
+## 9. Implementation milestones (order is intentional)
+
+### Milestone A — fully playable Forbidden Words, manually verified
+1. Project setup: Angular + FastAPI + Redis + Compose, LAN connectivity, minimal quality tooling.
+2. Room management and participant identity: create/join/auth/expiry, lobby, admin and teams, invite sharing.
+3. WebSocket and state synchronization: role-filtered state, reconnect, authoritative commands, disconnect handling.
+4. Core game engine: turn order, configuration, state transitions, server timer, pause/resume.
+5. AI integration: typed responses, prompt templates, batch queue, deduplication, failure/retry behavior.
+6. Forbidden Words UI and rules, active/guessing/admin views, card resolution, scoring and correction.
+7. Turn review, complete game summary, aggregate room scores, start another game.
+8. Minimal targeted unit tests (write alongside features); manually verify full 1v1 flow using laptop and phone. Fix blocking issues before starting Letter Game.
+
+### Milestone B — extend proven engine
+9. Implement Letter Game using the shared engine, provider and card queue.
+10. Add only targeted unit coverage for letter-specific validation/rules and manually verify both game types can run sequentially in the same room, with cumulative scoring intact.
+11. Final MVP polish only where necessary for reliable play. Public deployment/history remain future work.
+
+## 10. Testing policy and acceptance
+
+No integration tests, no automated E2E suite, no coverage percentage target, no elaborate test harness. Use Pytest for a small number of high-value pure tests, and Angular unit tests only if a critical pure frontend behavior genuinely warrants one. Prefer testing core behavior rather than implementation details.
+
+Suggested minimal automated coverage: turn ordering (including unequal team sizes), outcome/team score and correction deltas, duplicate/stale card resolution, timer state transitions, and AI schema/room-level duplicate validation. Add focused regression tests only for important defects.
+
+Manual Milestone A checklist (laptop + phone):
+- Open LAN URL from phone and create/join a password-protected room; one player per team, one player admin.
+- Select 2-3 short rounds and start Forbidden Words. Both participants receive live state; only active player sees card unless admin explicitly reveals it.
+- Complete turns alternating teams, test correct/skip/timeout and a correction; verify score on both devices.
+- Try both guessing modes; verify negative points always penalize describing team.
+- Pause/resume; refresh/reconnect a device and verify it keeps identity and current turn.
+- Confirm game summary winner/draw, turn breakdown and cumulative room score; start another game and verify cumulative score persists.
+- Manually test a failed initial AI request/retry and expiry with a short development timeout if practical; verify room data cannot be recovered after expiry.
+- Record any untested scenarios separately (e.g. 20 real devices, multiple concurrent rooms, neutral host plus two players). Two-device testing cannot establish full capacity or large-group reliability.
+
+Milestone B checklist: play Letter Game with default P and another letter, confirm rules and summary, then switch between game types in one room without resetting scores or repeating prior generated targets.
+
+## 11. Deferred functionality
+
+Persistent history, user accounts, rankings, analytics, additional mini-games, public deployment, multi-instance scalability and automated integration/E2E testing. Revisit based on usage instead of building speculative features.
+
+## 12. Implementation defaults to review only if needed
+
+The specification uses a randomly selected starting team, a 30/15 batch policy, and 60-minute inactivity expiry as adjustable defaults. A nickname is a display label; use distinct participant IDs. For simplicity, a skipped unavailable player's turn is recorded at zero, preserving the planned equal number of team turns. Correct guesses in All players mode require explicit team selection. No overall tie-breaker in MVP: equal totals are a draw.

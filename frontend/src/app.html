@@ -1,0 +1,120 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><mask id="np-red" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><circle cx="50" cy="50" r="45" fill="#fff"/><circle cx="52.6" cy="49" r="43.2" fill="#000"/></mask><mask id="np-amber" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><circle cx="50" cy="50" r="38" fill="#fff"/><circle cx="47.6" cy="50.9" r="36.4" fill="#000"/></mask><symbol id="np-logo" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#000"/><circle cx="50" cy="50" r="45" fill="#d23a22" mask="url(#np-red)"/><circle cx="50" cy="50" r="38" fill="#e9a23b" mask="url(#np-amber)"/></symbol></defs></svg>
+<header class="topbar"><div class="brand"><svg class="logo" aria-hidden="true"><use href="#np-logo"/></svg> No Pressure</div>@if(room();as r){<span class="room-code">Pokój {{r.id}}</span>}</header>
+@if(room()&&!connected()){<div class="reconnect" role="status"><span class="spinner" aria-hidden="true"></span>Łączę ponownie…</div>}
+<main [class.offline]="!!room()&&!connected()" [attr.aria-busy]="!!room()&&!connected()">
+@if(error()){<div class="error" role="alert">{{error()}} <button class="bare" (click)="error.set('')">×</button></div>}
+@if(!room()){
+  @if(session()){<section class="panel center"><h1>Łączenie z pokojem…</h1><p>Przywracamy Twoją sesję.</p><button class="secondary" (click)="reset()">Wróć</button></section>}
+  @else if(page==='landing'){
+    <section class="hero"><svg class="logo" role="img" aria-label="No Pressure"><use href="#np-logo"/></svg><h1>No Pressure</h1><p>Wieczór pełen słów. Podzielcie się na drużyny, opisujcie hasła i zdobywajcie punkty.</p><button class="primary" (click)="page='create'">Utwórz pokój</button><button class="secondary" (click)="page='join';team='yellow'">Dołącz do pokoju</button></section>
+  } @else {
+    <section class="panel"><button class="bare" (click)="page='landing'">← Wróć</button><h1>{{page==='create'?'Utwórz pokój':'Dołącz do pokoju'}}</h1>
+    <form (ngSubmit)="enter()">
+      @if(page==='join'){<label>Numer pokoju<input name="room" [(ngModel)]="joinId" required pattern="[0-9]{6}" inputmode="numeric" maxlength="6" placeholder="123456"></label>}
+      <label>Twój pseudonim<input name="nickname" [(ngModel)]="nickname" required maxlength="40" placeholder="Jak mamy Cię nazywać?"></label>
+      <label>Hasło pokoju<input name="password" [(ngModel)]="password" type="password" required maxlength="128"></label>
+      <label>Drużyna<select name="team" [(ngModel)]="team"><option value="yellow">Żółci</option><option value="red">Czerwoni</option>@if(page==='create'){<option value="neutral">Prowadzący (bez drużyny)</option>}</select></label>
+      <button class="primary" type="submit" [disabled]="busy()">{{busy()?'Łączenie…':page==='create'?'Utwórz':'Dołącz'}}</button>
+    </form></section>
+  }
+} @else if(room();as r){
+  <div class="scoreboard">@for(t of teams;track t){<div class="score" [class]="t"><span>{{label(t)}}</span><strong>{{r.scores[t]}}</strong><small>Wynik pokoju</small></div>}</div>
+  @if(!game()){
+    @if(admin()&&showSetup){
+    <section class="panel wizard" aria-labelledby="wizard-title">
+      <div class="wizard-head"><div><span class="eyebrow">Nowa gra · Forbidden Words</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div><button class="bare" (click)="showSetup=false">Anuluj</button></div>
+      <div class="steps" role="progressbar" aria-valuemin="1" aria-valuemax="3" [attr.aria-valuenow]="step+1" [attr.aria-valuetext]="'Krok '+(step+1)+' z 3'">@for(i of [0,1,2];track i){<span [class.done]="i<=step"></span>}</div>
+      @for(s of [step];track s){<div class="step" [class]="'step-'+stepDir">
+        @if(step===0){
+          <p>Opisuj hasło bez używania trzech zakazanych słów.</p>
+          <div class="field-grid"><label>Rundy<input type="number" min="1" max="20" inputmode="numeric" [(ngModel)]="config.rounds"></label><label>Czas tury (s)<input type="number" min="5" max="300" inputmode="numeric" [(ngModel)]="config.duration"></label></div>
+          <div class="field"><span class="field-label">Kto zgaduje?</span><div class="choices">
+            <button type="button" class="choice" [class.selected]="config.mode==='team'" [attr.aria-pressed]="config.mode==='team'" (click)="config.mode='team'"><b>Tylko drużyna</b><small>Zgaduje drużyna osoby opisującej.</small></button>
+            <button type="button" class="choice" [class.selected]="config.mode==='all'" [attr.aria-pressed]="config.mode==='all'" (click)="config.mode='all'"><b>Wszyscy</b><small>Punkt dostaje drużyna, która zgadnie pierwsza.</small></button>
+          </div></div>
+        } @else if(step===1){
+          <div class="field"><span class="field-label">Kategoria</span><div class="pills">@for(c of categories;track c){<button type="button" class="pill" [class.selected]="category===c" [attr.aria-pressed]="category===c" (click)="category=c">{{c}}</button>}<button type="button" class="pill" [class.selected]="category==='custom'" [attr.aria-pressed]="category==='custom'" (click)="category='custom'">Własna…</button></div></div>
+          @if(category==='custom'){<label>Własna kategoria<input maxlength="100" [(ngModel)]="customCategory" placeholder="np. Seriale lat 90."></label>}
+          <div class="field"><span class="field-label">Trudność</span><div class="segmented">@for(d of difficulties;track d){<button type="button" [class.selected]="config.difficulty===d" [attr.aria-pressed]="config.difficulty===d" (click)="config.difficulty=d">{{d}}</button>}</div></div>
+          <div class="field"><span class="field-label">Język haseł</span><div class="segmented"><button type="button" [class.selected]="config.language==='pl'" [attr.aria-pressed]="config.language==='pl'" (click)="config.language='pl'">Polski</button><button type="button" [class.selected]="config.language==='en'" [attr.aria-pressed]="config.language==='en'" (click)="config.language='en'">English</button></div></div>
+        } @else {
+          <dl class="summary">
+            <div><dt>Rundy</dt><dd>{{config.rounds}}</dd></div><div><dt>Czas tury</dt><dd>{{config.duration}} s</dd></div>
+            <div><dt>Kto zgaduje</dt><dd>{{config.mode==='all'?'Wszyscy':'Tylko drużyna'}}</dd></div><div><dt>Kategoria</dt><dd>{{category==='custom'?customCategory:category}}</dd></div>
+            <div><dt>Trudność</dt><dd>{{config.difficulty}}</dd></div><div><dt>Język</dt><dd>{{config.language==='pl'?'Polski':'English'}}</dd></div>
+          </dl>
+          <p class="small">AI wygeneruje karty po zatwierdzeniu. Może to potrwać kilka sekund.</p>
+        }
+      </div>}
+      <div class="wizard-nav">@if(step>0){<button class="secondary" (click)="go(-1)">Wstecz</button>}@if(step<2){<button class="primary" [disabled]="!stepValid()" (click)="go(1)">Dalej</button>}@else{<button class="primary" (click)="setup()">Wygeneruj karty AI</button>}</div>
+    </section>
+    } @else {
+    <section class="panel"><div class="section-head"><h2>Lobby</h2><button class="secondary compact" (click)="showResults=!showResults">{{showResults?'Ukryj wyniki':'Wyniki pokoju'}}</button></div>
+      <div class="invite"><label>Link zaproszenia<input readonly [value]="invite()" (focus)="$any($event.target).select()"></label><button class="secondary" (click)="copyInvite()">{{inviteCopied()?'Skopiowano':'Kopiuj'}}</button></div>
+      <ng-container *ngTemplateOutlet="roster;context:{lobby:true}"/>
+      @if(admin()){<p class="small hint">Dotknij gracza, aby przenieść go do innej drużyny.</p>
+        <button class="primary" (click)="openSetup()">Nowa gra</button>
+        <details><summary>Ustawienia pokoju</summary><label>Nowe hasło<input type="password" [(ngModel)]="newPassword"></label><button class="secondary" (click)="send('password',{password:newPassword});newPassword=''">Zmień hasło</button></details>
+      }@else{<p class="muted">Czekamy, aż administrator rozpocznie grę.</p>}
+    </section>
+    }
+  } @else if(game();as g){
+    <section class="panel game">
+      <div class="section-head"><h2>Forbidden Words</h2><span class="muted">Runda {{g.next?.round??g.config.rounds}} / {{g.config.rounds}}</span></div>
+      <div class="game-scores">Wynik gry: <b>Żółci {{g.scores.yellow}}</b> · <b>Czerwoni {{g.scores.red}}</b></div>
+      @if(g.error){<div class="error">{{g.error}} @if(admin()){<button class="secondary" (click)="send('retry')">Ponów</button>}</div>}
+      @if(g.state==='GENERATING'){
+        <div class="center"><h1>{{g.error?'Nie udało się wygenerować kart':'Generujemy karty…'}}</h1><p>AI przygotowuje zestaw unikalnych haseł.</p>@if(g.error&&admin()){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
+      } @else if(g.state==='READY'||g.state==='BETWEEN_TURNS'){
+        <div class="center"><span class="team-chip" [class]="g.next?.team">{{label(g.next?.team??'')}}</span><h1>{{name(g.next?.player??'')}}</h1><p>Następny gracz opisuje hasła.</p>@if(admin()){<button class="primary" (click)="send('start')">Rozpocznij turę</button><button class="bare" (click)="send('skipPlayer')">Pomiń niedostępnego gracza</button>@if(g.state==='READY'){<button class="bare" (click)="preview()">{{g.preview?'Ukryj':'Podejrzyj'}} karty</button>}}@else{<p class="muted">Czekamy na rozpoczęcie tury.</p>}</div>
+        @if(g.preview){<div class="preview">@for(c of g.preview;track c.id){<div><b>{{c.word}}</b><p>{{c.forbidden_words.join(' · ')}}</p></div>}</div>}
+      } @else if(g.state==='TURN_ACTIVE'||g.state==='TURN_PAUSED'){
+        <div class="turn-head"><span class="team-chip" [class]="g.turn?.team">{{label(g.turn?.team??'')}}</span><strong>{{name(g.turn?.player??'')}}</strong></div>
+        <div class="timer-ring" [class.urgent]="remaining()<=10" [class.paused]="g.state==='TURN_PAUSED'" role="timer" [attr.aria-label]="remaining()+' sekund'"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring-edge" cx="50" cy="50" r="48"/><circle class="ring-track" cx="50" cy="50" r="41"/><circle class="ring-fill" cx="50" cy="50" r="41" pathLength="100" [style.stroke-dashoffset]="100-progress()*100"/></svg><div class="timer">{{remaining()}}<small>sek.</small></div></div>
+        @if(g.state==='TURN_PAUSED'){<div class="secret placeholder"><h2>{{g.turn?.waiting?'Czekamy na karty':'Pauza'}}</h2><p>Timer zatrzymany. Karta jest ukryta.</p></div>}
+        @else if(g.turn?.card;as c){
+          @for(k of [c.id];track k){<div class="secret card-in" [class]="pending()?.cardId===c.id?'leave-'+pending()?.outcome:''"><span>HASŁO</span><h1>{{c.word}}</h1><hr><span>ZAKAZANE SŁOWA</span>@for(w of c.forbidden_words;track $index){<div class="forbidden">{{w}}</div>}</div>}
+        }@else{<div class="secret placeholder"><h2>Odgaduj hasło!</h2><p>Hasło widzi tylko osoba opisująca.</p>@if(admin()){<button class="secondary" (click)="send('reveal',{turnId:g.turn?.id,cardId:g.turn?.cardId})">Pokaż kartę administratorowi</button>}</div>}
+          @if(g.state==='TURN_ACTIVE'&&g.turn?.cardId&&(active()||admin())){
+            <div class="turn-actions">@if(g.config.mode==='all'){<div class="field-grid"><button class="action yellow" [disabled]="!!pending()" (click)="resolve('correct','yellow')">Żółci +1</button><button class="action red" [disabled]="!!pending()" (click)="resolve('correct','red')">Czerwoni +1</button></div>}@else{<button class="correct" [disabled]="!!pending()" (click)="resolve('correct')">✓ Zgadnięte +1</button>}
+            <div class="field-grid"><button class="secondary" [disabled]="!!pending()" (click)="resolve('skip')">Pomiń −1</button><button class="danger" [disabled]="!!pending()" (click)="resolve('violation')">Naruszenie −1</button></div></div>
+          }
+        @if(admin()){<div class="admin-bar" role="group" aria-label="Sterowanie administratora"><span>Admin</span>@if(g.state==='TURN_ACTIVE'){<button class="chip" (click)="send('pause')">Pauza</button>}@else{<button class="chip" (click)="send('resume')">Wznów</button>}<button class="chip" (click)="send('end')">Zakończ turę</button>@if(g.state==='TURN_PAUSED'){<button class="chip" (click)="send('skipPlayer')">Pomiń gracza</button>}</div>}
+      } @else if(g.state==='TURN_REVIEW'){
+        <h1>Podsumowanie tury</h1><p>{{name(g.turn?.player??'')}} · {{label(g.turn?.team??'')}}</p>
+        @for(a of g.turn?.attempts??[];track a.card.id){<div class="attempt"><div><strong>{{a.card.word}}</strong><small>{{a.outcome}} · {{a.card.forbidden_words.join(', ')}}</small></div>@if(admin()){<div class="field-grid"><select aria-label="Punkty" [ngModel]="a.points" (ngModelChange)="correct(a,+$event,a.team)"><option [ngValue]="1">+1</option><option [ngValue]="0">0</option><option [ngValue]="-1">−1</option></select><select aria-label="Drużyna" [ngModel]="a.team" (ngModelChange)="correct(a,a.points,$event)"><option value="yellow">Żółci</option><option value="red">Czerwoni</option></select></div>}@else{<strong>{{a.points>0?'+':''}}{{a.points}} · {{label(a.team)}}</strong>}</div>}
+        @empty{<p class="muted">Brak rozegranych kart.</p>}
+        @if(admin()){<button class="primary" (click)="send('confirm',{turnId:g.turn?.id})">Zatwierdź i przejdź dalej</button>}@else{<p>Czekamy na zatwierdzenie administratora.</p>}
+      } @else if(g.state==='GAME_FINISHED'){
+        <div class="center"><h1>{{winner(g.scores)}}</h1><p>Koniec gry!</p></div>
+        @if(g.summary;as s){@for(t of s.turns;track t.id){<details><summary>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{t.scores?.yellow??0}} : {{t.scores?.red??0}}</summary>@for(a of t.attempts??[];track a.card.id){<p>{{a.card.word}} · {{a.points}} · {{label(a.team)}}</p>}</details>}}
+        @if(admin()){<button class="primary" (click)="send('lobby')">Wróć do lobby</button>}
+      }
+      @if(admin()&&['READY','BETWEEN_TURNS','TURN_ACTIVE','TURN_PAUSED','TURN_REVIEW'].includes(g.state)){<details><summary>Przyszłe tury</summary>@for(slot of future();track slot.id;let i=$index){<div class="person"><span>{{slot.round}} · {{name(slot.player)}} · {{label(slot.team)}}</span><div><button class="bare" [disabled]="i<2" (click)="move(i,-1)">↑</button><button class="bare" [disabled]="i+2>=future().length" (click)="move(i,1)">↓</button></div></div>}</details>}
+    </section>
+    @if(r.players.length){<section class="panel"><h2>Gracze</h2><ng-container *ngTemplateOutlet="roster;context:{lobby:false}"/></section>}
+  }
+  @if(showResults){<section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{s.scores.yellow}} : {{s.scores.red}}</summary>@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{t.scores?.yellow??0}} : {{t.scores?.red??0}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small">{{a.card.word}} · {{a.points}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>}
+  <footer>@if(admin()){<button class="bare destructive" (click)="close()">Zakończ pokój</button>}@else{<button class="bare" (click)="send('leave')">Opuść pokój</button>}</footer>
+}
+</main>
+<ng-template #roster let-lobby="lobby">
+  <div class="roster">@for(t of teams;track t){<div class="roster-col" [class]="'col-'+t"><h3><span class="team-dot" [class]="t"></span>{{label(t)}}<small>{{players(t).length}}</small></h3>
+    @for(p of players(t);track p.id){<ng-container *ngTemplateOutlet="member;context:{$implicit:p,lobby:lobby}"/>}@empty{<p class="muted small empty">Brak graczy</p>}</div>}</div>
+  @if(players('neutral').length){<div class="roster-host"><h3><span class="team-dot neutral"></span>{{label('neutral')}}</h3>@for(p of players('neutral');track p.id){<ng-container *ngTemplateOutlet="member;context:{$implicit:p,lobby:lobby}"/>}</div>}
+</ng-template>
+<ng-template #member let-p let-lobby="lobby">
+  @let r=room()!;
+  @let canAct=admin()&&(lobby||(p.id!==r.me&&p.connected));
+  <div class="member" [class.open]="openPlayer===p.id">
+    <button type="button" class="member-row" [disabled]="!canAct" [attr.aria-expanded]="canAct?openPlayer===p.id:null" (click)="openPlayer=openPlayer===p.id?null:p.id">
+      <span class="presence" [class.on]="p.connected" [attr.aria-label]="p.connected?'Online':'Offline'"></span><span class="nick">{{p.nickname}}</span>
+      @if(p.id===r.me||p.id===r.admin||p.waiting){<span class="tags">@if(p.id===r.me){<span class="tag">Ty</span>}@if(p.id===r.admin){<span class="tag">Admin</span>}@if(p.waiting){<span class="tag">Czeka</span>}</span>}
+    </button>
+    @if(canAct&&openPlayer===p.id){<div class="member-actions">
+      @if(lobby){@for(t of moves(p);track t){<button class="chip" (click)="send('team',{player:p.id,team:t});openPlayer=null">→ {{label(t)}}</button>}}
+      @if(p.id!==r.me&&p.connected){<button class="chip" (click)="transfer(p);openPlayer=null">Przekaż admina</button>}
+      @if(lobby&&p.id!==r.me){<button class="chip destructive" (click)="remove(p);openPlayer=null">Usuń</button>}
+    </div>}
+  </div>
+</ng-template>
