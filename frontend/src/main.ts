@@ -19,7 +19,8 @@ interface Room { id:string; me:string; admin:string; players:Player[]; scores:Re
 interface Session { roomId:string; token:string }
 
 @Component({
-  selector:'app-root', imports:[FormsModule,NgTemplateOutlet], templateUrl:'./app.html'
+  selector:'app-root', imports:[FormsModule,NgTemplateOutlet], templateUrl:'./app.html',
+  host:{'(document:click)':'dismissRoomSettings($event)','(document:keydown.escape)':'closeRoomSettings(true)'}
 })
 class App implements OnInit, OnDestroy {
   room=signal<Room|null>(null);
@@ -42,7 +43,9 @@ class App implements OnInit, OnDestroy {
   joinId=new URLSearchParams(location.search).get('room')??'';
   page:'landing'|'create'|'join'=this.joinId?'join':'landing';
   nickname=''; password=''; team:Team|'neutral'='yellow';
-  newPassword=''; showSetup=false; showResults=false; showOrder=false;
+  newPassword=''; showSetup=false; showOrder=false;
+  roomTab:'main'|'results'='main';
+  roomSettingsOpen=false;
   step=0; stepDir:'fwd'|'back'='fwd'; openPlayer:string|null=null;
   inviteCopied=signal(false);
   inviteOrigin=signal(location.origin);
@@ -100,6 +103,7 @@ class App implements OnInit, OnDestroy {
       if(msg.type==='state'){
         this.offset=msg.room.serverTime-Date.now()/1000;this.now.set(Date.now()/1000);
         this.room.set(msg.room);this.connected.set(true);
+        if(msg.room.game||msg.room.admin!==msg.room.me)this.closeRoomSettings();
         if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
       }else if(msg.type==='error'){this.clearPending();this.error.set(msg.message);}
       else if(msg.type==='closed'){this.reset(msg.message);}
@@ -113,7 +117,7 @@ class App implements OnInit, OnDestroy {
   reset(message=''){
     const ws=this.ws;this.ws=undefined;ws?.close();clearTimeout(this.reconnect);
     this.room.set(null);this.session.set(null);this.connected.set(false);
-    sessionStorage.removeItem('party-session');this.page='landing';this.showSetup=false;this.showResults=false;this.error.set(message);
+    sessionStorage.removeItem('party-session');this.page='landing';this.showSetup=false;this.roomTab='main';this.closeRoomSettings();this.error.set(message);
     this.showQr=false;this.changeGame('taboo');
   }
   send(action:string, fields:Record<string,unknown>={}){
@@ -121,12 +125,28 @@ class App implements OnInit, OnDestroy {
     if(this.ws?.readyState!==WebSocket.OPEN||!this.connected()){this.error.set('Brak połączenia.');return;}
     this.ws.send(JSON.stringify({action,...fields}));
   }
+  selectRoomTab(tab:'main'|'results'){this.roomTab=tab;this.closeRoomSettings();}
+  onRoomTabKey(event:KeyboardEvent){
+    let tab:'main'|'results';
+    if(event.key==='ArrowRight'||event.key==='ArrowLeft')tab=this.roomTab==='main'?'results':'main';
+    else if(event.key==='Home')tab='main';
+    else if(event.key==='End')tab='results';
+    else return;
+    event.preventDefault();this.selectRoomTab(tab);document.getElementById('room-'+tab+'-tab')?.focus();
+  }
+  closeRoomSettings(focus=false){
+    const wasOpen=this.roomSettingsOpen;this.roomSettingsOpen=false;this.newPassword='';
+    if(focus&&wasOpen)document.getElementById('room-settings-button')?.focus();
+  }
+  dismissRoomSettings(event:MouseEvent){
+    if(this.roomSettingsOpen&&(!(event.target instanceof Element)||!event.target.closest('.room-settings')))this.closeRoomSettings();
+  }
   setup(){
     if(!this.chosenGame()?.available||this.spinning())return;
     this.send('setup',{config:{...this.config,category:this.category==='custom'?this.customCategory.trim():this.category}});
     this.showSetup=false;
   }
-  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
   chosenGame(){return this.selectedGame==='random'?this.drawnGame():this.games.find(g=>g.id===this.selectedGame)??null;}
   changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);this.landedSector.set(null);}
   private makeWheelSector(index:number){

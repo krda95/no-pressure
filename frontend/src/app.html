@@ -19,6 +19,24 @@
   }
 } @else if(room();as r){
   <div class="scoreboard">@for(t of teams;track t){<div class="score" [class]="t"><span>{{label(t)}}</span><strong>{{r.scores[t]}}</strong><small>Wynik pokoju</small></div>}</div>
+  <div class="room-navigation">
+    <div class="room-tabs" role="tablist" aria-label="Widoki pokoju" (keydown)="onRoomTabKey($event)">
+      <button id="room-main-tab" class="room-tab" role="tab" [class.selected]="roomTab==='main'" [attr.aria-selected]="roomTab==='main'" aria-controls="room-main-panel" [tabIndex]="roomTab==='main'?0:-1" (click)="selectRoomTab('main')">{{game()?'Gra':'Lobby'}}</button>
+      <button id="room-results-tab" class="room-tab" role="tab" [class.selected]="roomTab==='results'" [attr.aria-selected]="roomTab==='results'" aria-controls="room-results-panel" [tabIndex]="roomTab==='results'?0:-1" (click)="selectRoomTab('results')">Wyniki @if(r.games.length){<small>{{r.games.length}}</small>}</button>
+    </div>
+    @if(admin()&&!game()){
+      <div class="room-settings">
+        <button id="room-settings-button" class="room-settings-button" title="Ustawienia pokoju" aria-label="Ustawienia pokoju" [attr.aria-expanded]="roomSettingsOpen" aria-controls="room-settings-panel" (click)="roomSettingsOpen=!roomSettingsOpen;newPassword=''">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+        @if(roomSettingsOpen){<div id="room-settings-panel" class="room-settings-popover" role="region" aria-labelledby="room-settings-title">
+          <div class="section-head"><h3 id="room-settings-title">Ustawienia pokoju</h3><button class="bare" aria-label="Zamknij ustawienia" (click)="closeRoomSettings(true)">×</button></div>
+          <form (ngSubmit)="send('password',{password:newPassword});closeRoomSettings(true)"><label>Nowe hasło pokoju<input name="roomPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" required maxlength="128" placeholder="Wpisz nowe hasło"></label><button class="secondary" type="submit" [disabled]="!newPassword">Zmień hasło</button></form>
+        </div>}
+      </div>
+    }
+  </div>
+  <div id="room-main-panel" role="tabpanel" aria-labelledby="room-main-tab" [hidden]="roomTab!=='main'" tabindex="0">
   @if(!game()){
     @if(admin()&&showSetup){
     <section class="panel wizard" aria-labelledby="wizard-title">
@@ -49,7 +67,7 @@
       <div class="wizard-nav">@if(step>0){<button class="secondary" (click)="go(-1)">Wstecz</button>}@if(step<2){<button class="primary" [disabled]="!stepValid()" (click)="go(1)">Dalej</button>}@else{<button class="primary" (click)="setup()">Wygeneruj karty AI</button>}</div>
     </section>
     } @else {
-    <section class="panel"><div class="section-head"><h2>Lobby</h2><button class="secondary compact" (click)="showResults=!showResults">{{showResults?'Ukryj wyniki':'Wyniki pokoju'}}</button></div>
+    <section class="panel" aria-label="Lobby pokoju">
       <div class="invite"><label>Link zaproszenia<input readonly [value]="invite()" (focus)="$any($event.target).select()"></label><button class="secondary" (click)="copyInvite()">{{inviteCopied()?'Skopiowano':'Kopiuj'}}</button><button class="secondary" [attr.aria-expanded]="showQr" aria-controls="invite-qr" (click)="showQr=!showQr;qrError=false">{{showQr?'Ukryj QR':'Pokaż QR'}}</button></div>
       @if(showQr){<div id="invite-qr" class="qr-invite">
         @if(!qrError){<img [src]="inviteQr()" (error)="qrError=true" width="280" height="280" [alt]="'Kod QR zaproszenia do pokoju '+r.id">}
@@ -85,7 +103,6 @@
             @else{<div class="game-soon" role="status"><b>{{choice.name}} — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo lub losuj ponownie.</p></div>}
           }
         </div>
-        <details><summary>Ustawienia pokoju</summary><label>Nowe hasło<input type="password" [(ngModel)]="newPassword"></label><button class="secondary" (click)="send('password',{password:newPassword});newPassword=''">Zmień hasło</button></details>
       }@else{<p class="muted">Czekamy, aż administrator rozpocznie grę.</p>}
     </section>
     }
@@ -128,7 +145,9 @@
     </section>
     @if(r.players.length){<section class="panel"><h2>Gracze</h2><ng-container *ngTemplateOutlet="roster;context:{lobby:false}"/></section>}
   }
-  @if(showResults){<section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{s.scores.yellow}} : {{s.scores.red}}</summary>@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{t.scores?.yellow??0}} : {{t.scores?.red??0}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small">{{a.card.word}} · {{a.points}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>}
+  </div>
+  <div id="room-results-panel" role="tabpanel" aria-labelledby="room-results-tab" [hidden]="roomTab!=='results'" tabindex="0"><section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{s.scores.yellow}} : {{s.scores.red}}</summary>@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{t.scores?.yellow??0}} : {{t.scores?.red??0}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small">{{a.card.word}} · {{a.points}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>
+  </div>
   <footer>@if(admin()){<button class="bare destructive" (click)="close()">Zakończ pokój</button>}@else{<button class="bare" (click)="send('leave')">Opuść pokój</button>}</footer>
 }
 </main>
