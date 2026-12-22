@@ -63,7 +63,19 @@
           <label>Wybierz grę<select [ngModel]="selectedGame" (ngModelChange)="changeGame($event)" [disabled]="spinning()">@for(option of games;track option.id){<option [value]="option.id">{{option.name}}{{option.available?'':' · wkrótce'}}</option>}<option value="random">Losuj grę</option></select></label>
           @if(selectedGame==='random'){
             <div class="game-draw">
-              <div class="wheel-frame" aria-hidden="true"><div class="wheel-pointer"></div><div class="game-wheel" [style.transform]="'rotate('+wheelAngle+'deg)'" [style.transition-duration.ms]="spinDuration"><span class="wheel-label wheel-taboo">Taboo</span><span class="wheel-label wheel-letter">Gra na P</span></div><span class="wheel-hub">?</span></div>
+              <div class="wheel-frame" aria-hidden="true">
+                <div class="wheel-pointer"></div>
+                <svg class="game-wheel" viewBox="0 0 320 320" [style.transform]="'rotate('+wheelAngle+'deg)'" [style.transition-duration.ms]="spinDuration">
+                  <defs><linearGradient id="wheel-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe999"/><stop offset=".45" stop-color="#b08020"/><stop offset=".7" stop-color="#ebca65"/><stop offset="1" stop-color="#866015"/></linearGradient><linearGradient id="wheel-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
+                  <circle cx="160" cy="160" r="154" fill="url(#wheel-rim)" stroke="#805c20" stroke-width="2"/>
+                  @for(sector of wheelSectors;track sector.index){
+                    <path class="wheel-sector" [class.landed]="landedSector()===sector.index" [attr.d]="sector.path" [attr.fill]="sector.index%2===0?'#f4c631':'#cd2118'"/>
+                    <text class="wheel-label" [attr.transform]="sector.labelTransform" [attr.fill]="sector.index%2===0?'#201805':'#fff4db'">{{sector.game.name.toUpperCase()}}</text>
+                  }
+                  <circle cx="160" cy="160" r="146" fill="url(#wheel-sheen)" stroke="#f9dc7b" stroke-width="1.5"/>
+                </svg>
+                <span class="wheel-hub"></span>
+              </div>
               <button class="secondary" [disabled]="spinning()" (click)="spinGame()">{{spinning()?'Losowanie…':drawnGame()?'Losuj ponownie':'Zakręć kołem'}}</button>
               <p class="draw-result" role="status" aria-live="polite">@if(spinning()){Koło się kręci…}@else if(drawnGame();as drawn){Wylosowano: <strong>{{drawn.name}}</strong>}@else{Dwie gry, równe szanse. Zakręć kołem!}</p>
             </div>

@@ -48,11 +48,13 @@ class App implements OnInit, OnDestroy {
   showQr=false;
   qrError=false;
   readonly games:GameOption[]=[{id:'taboo',name:'Taboo',available:true},{id:'letter',name:'Gra na P',available:false}];
+  readonly wheelSectors=Array.from({length:12},(_,index)=>this.makeWheelSector(index));
   selectedGame:GameChoice='taboo';
   drawnGame=signal<GameOption|null>(null);
   spinning=signal(false);
+  landedSector=signal<number|null>(null);
   wheelAngle=0;
-  spinDuration=3800;
+  spinDuration=4200;
   private spinTimer?:ReturnType<typeof setTimeout>;
   pending=signal<{cardId:string;outcome:string}|null>(null);
   private pendingTimer?:ReturnType<typeof setTimeout>;
@@ -120,16 +122,23 @@ class App implements OnInit, OnDestroy {
   }
   openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.step=0;this.stepDir='fwd';this.showSetup=true;}
   chosenGame(){return this.selectedGame==='random'?this.drawnGame():this.games.find(g=>g.id===this.selectedGame)??null;}
-  changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);}
+  changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);this.landedSector.set(null);}
+  private makeWheelSector(index:number){
+    const angle=index*30+15;
+    const point=(degrees:number)=>{const radians=(degrees-90)*Math.PI/180;return `${(160+146*Math.cos(radians)).toFixed(3)},${(160+146*Math.sin(radians)).toFixed(3)}`;};
+    return {index,game:this.games[index%2],angle,
+      path:`M160,160 L${point(index*30)} A146,146 0 0,1 ${point((index+1)*30)} Z`,
+      labelTransform:`translate(160,160) rotate(${angle-90}) translate(99,0)${angle>180?' rotate(180)':''}`};
+  }
   spinGame(){
     if(this.spinning()||!this.admin()||this.selectedGame!=='random')return;
-    const index=Math.random()<.5?0:1;
-    this.drawnGame.set(null);this.spinning.set(true);
-    this.spinDuration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3800;
-    // Sector centers are 90° (Taboo) and 270° (P); pointer is at 0°.
-    const target=index===0?270:90;
+    const sector=this.wheelSectors[Math.floor(Math.random()*this.wheelSectors.length)];
+    this.drawnGame.set(null);this.landedSector.set(null);this.spinning.set(true);
+    this.spinDuration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:4200;
+    // Align the selected sector's center with the fixed pointer at 12 o'clock.
+    const target=(360-sector.angle)%360;
     this.wheelAngle=Math.floor(this.wheelAngle/360)*360+1800+target;
-    this.spinTimer=setTimeout(()=>{this.drawnGame.set(this.games[index]);this.spinning.set(false);},this.spinDuration);
+    this.spinTimer=setTimeout(()=>{this.drawnGame.set(sector.game);this.landedSector.set(sector.index);this.spinning.set(false);},this.spinDuration);
   }
   go(d:number){this.stepDir=d>0?'fwd':'back';this.step=Math.min(2,Math.max(0,this.step+d));}
   stepValid(){
