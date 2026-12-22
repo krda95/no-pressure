@@ -4,8 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 
 type Team = 'yellow' | 'red';
-type GameChoice = 'taboo' | 'letter' | 'random';
-interface GameOption { id:'taboo'|'letter'; name:string; available:boolean }
+type GameId = 'taboo' | 'letter' | 'spy' | 'revolver';
+type GameChoice = GameId | 'random';
+interface GameOption { id:GameId; name:string; available:boolean }
 interface Player { id:string; nickname:string; team:Team|'neutral'; connected:boolean; waiting:boolean }
 interface Card { id:string; word:string; forbidden_words:string[] }
 interface Attempt { card:Card; outcome:string; points:number; team:Team; corrections:unknown[] }
@@ -47,7 +48,12 @@ class App implements OnInit, OnDestroy {
   inviteOrigin=signal(location.origin);
   showQr=false;
   qrError=false;
-  readonly games:GameOption[]=[{id:'taboo',name:'Taboo',available:true},{id:'letter',name:'Gra na P',available:false}];
+  readonly games:GameOption[]=[
+    {id:'taboo',name:'Taboo',available:true},
+    {id:'letter',name:'Gra na P',available:false},
+    {id:'spy',name:'Szpieg',available:false},
+    {id:'revolver',name:'Rewolwer',available:false}
+  ];
   readonly wheelSectors=Array.from({length:12},(_,index)=>this.makeWheelSector(index));
   selectedGame:GameChoice='taboo';
   drawnGame=signal<GameOption|null>(null);
@@ -126,7 +132,7 @@ class App implements OnInit, OnDestroy {
   private makeWheelSector(index:number){
     const angle=index*30+15;
     const point=(degrees:number)=>{const radians=(degrees-90)*Math.PI/180;return `${(160+146*Math.cos(radians)).toFixed(3)},${(160+146*Math.sin(radians)).toFixed(3)}`;};
-    return {index,game:this.games[index%2],angle,
+    return {index,game:this.games[index%this.games.length],angle,
       path:`M160,160 L${point(index*30)} A146,146 0 0,1 ${point((index+1)*30)} Z`,
       labelTransform:`translate(160,160) rotate(${angle-90}) translate(99,0)${angle>180?' rotate(180)':''}`};
   }

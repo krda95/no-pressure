@@ -77,12 +77,12 @@
                 <span class="wheel-hub"></span>
               </div>
               <button class="secondary" [disabled]="spinning()" (click)="spinGame()">{{spinning()?'Losowanie…':drawnGame()?'Losuj ponownie':'Zakręć kołem'}}</button>
-              <p class="draw-result" role="status" aria-live="polite">@if(spinning()){Koło się kręci…}@else if(drawnGame();as drawn){Wylosowano: <strong>{{drawn.name}}</strong>}@else{Dwie gry, równe szanse. Zakręć kołem!}</p>
+              <p class="draw-result" role="status" aria-live="polite">@if(spinning()){Koło się kręci…}@else if(drawnGame();as drawn){Wylosowano: <strong>{{drawn.name}}</strong>}@else{{{games.length}} gry, równe szanse. Zakręć kołem!}</p>
             </div>
           }
           @if(chosenGame();as choice){
             @if(choice.available){<button class="primary" [disabled]="spinning()" (click)="openSetup()">Zagraj w {{choice.name}}</button>}
-            @else{<div class="game-soon" role="status"><b>Gra na P — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo lub losuj ponownie.</p></div>}
+            @else{<div class="game-soon" role="status"><b>{{choice.name}} — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo lub losuj ponownie.</p></div>}
           }
         </div>
         <details><summary>Ustawienia pokoju</summary><label>Nowe hasło<input type="password" [(ngModel)]="newPassword"></label><button class="secondary" (click)="send('password',{password:newPassword});newPassword=''">Zmień hasło</button></details>
