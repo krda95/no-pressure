@@ -16,6 +16,10 @@ You can override detection with `LAN_IP=192.168.1.10 ./start.sh`, or set `PUBLIC
 
 Create a room, choose a team as admin, then use the invite link/room ID and password from the second device. Start Forbidden Words with e.g. 2 rounds, 15 seconds per turn, then confirm each review. AI generation requires an API key with access to the configured model; there is no static fallback.
 
+In the lobby, **Pokaż QR** displays a locally generated code for the same LAN invitation as **Kopiuj**. Scan it with a phone camera on the same Wi-Fi, then enter the room password and nickname. The QR contains only the invitation URL, without passwords or session credentials.
+
+The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P · wkrótce**, or **Losuj grę**. Random selection opens a wheel with equal chances for the two games. Taboo opens the existing setup wizard; Gra na P displays its unavailable status and cannot start. It remains in the draw, so the administrator can choose Taboo or spin again. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen.
+
 Cards pass structural checks and an independent AI language/quality review before use. Polish games require Polish targets and clues, allowing genuine proper names and established Polish movie titles. Generation requests surplus candidates and excludes rejected suggestions on subsequent bounded attempts. The language reviewer is probabilistic; occasional classification mistakes remain possible. This extra review uses an additional API call per candidate batch.
 
 The queue targets 30 cards by default and may start with at least 15 accepted cards after bounded attempts. Partial refills preserve progress and play continues with available cards. Existing unused cards from before the language-review update are discarded on reconnect; scores, history and the current active card are preserved.
@@ -51,6 +55,7 @@ Run both a clean Docker build and manual acceptance before calling Milestone A f
 
 - Twenty-one pytest tests passed inside the backend container, including language-review enforcement, bounded retries, partial refills, live score sums, corrections and no double counting on confirmation.
 - Docker builds passed for the backend and production Angular frontend.
+- The QR SVG returned through the frontend proxy was decoded with macOS Vision and matched the LAN invite URL. A component-logic smoke check covered both wheel results, pointer alignment, preventing overlapping draws, coming-soon guards, cancellation and reduced motion. Browser visual verification was unavailable in the agent environment.
 - Compose configuration parsed successfully and the containers started. The options endpoint through the frontend proxy returned the detected LAN invite address.
 - Live API checks accepted Polish words/proper names and rejected untranslated titles, truncated names and English clues. A 30-card Polish Movies batch completed with 143 prior target exclusions (four bounded attempts, approximately 86 seconds); this is a single diagnostic run, not a latency or reliability guarantee.
 - Multiplayer from separate devices still requires manual verification.

@@ -29,6 +29,7 @@ A future SQL store (e.g. Supabase/PostgreSQL) can archive completed rooms; this 
 - Room is a container for players, two teams (Yellow and Red), multiple successive games and aggregate scores.
 - The creator selects a room password and automatically becomes its single administrator.
 - A generated six-digit Room ID uniquely identifies an active room. Use an invite link or QR code to open the join screen; ask for password and nickname separately.
+- The lobby offers both copy-link and show/hide-QR controls. Generate the QR locally from the exact invite URL, including its LAN IP and port; never encode the room password or participant credential. Explain same-Wi-Fi access next to the code.
 - Maximum 20 connected/registered room participants, including the administrator. Use a server-generated participant ID and private session credential, not nickname, for identity and reconnect. Do not expose passwords or credentials to others.
 - Players select Yellow or Red. Administrator may join either team or remain a neutral non-playing host. Neutral host is not included in the turn order.
 - Allow unequal teams. At least one playing member per team is required to start a game, so 1v1 is fully supported.
@@ -50,6 +51,8 @@ Before each game, administrator selects:
 - Language: Polish (default) or English.
 - Guessing mode: Team only (default) or All players.
 - Letter Game only: allowed letter, default P.
+
+The lobby single-select game picker currently offers Taboo (Forbidden Words), Gra na P (Letter Game, coming soon), and a random-choice option. Random choice shows an animated two-sector wheel with equal chances and an explicit result. Respect reduced-motion preferences and prevent overlapping spins. Selecting or drawing Gra na P shows a coming-soon message; it must not start Taboo under another name or begin AI generation. Only Taboo can proceed to setup until Letter Game is implemented. The picker/draw is local to the administrator's screen.
 
 A round consists of exactly one turn per team. Teams alternate, beginning with a randomly selected team. Shuffle player order separately within each team, rotate through that order, and wrap around when exhausted. The administrator can change future turn order, preserving equal planned turns for each team. A neutral administrator is never selected.
 

@@ -22,7 +22,7 @@
   @if(!game()){
     @if(admin()&&showSetup){
     <section class="panel wizard" aria-labelledby="wizard-title">
-      <div class="wizard-head"><div><span class="eyebrow">Nowa gra · Forbidden Words</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div><button class="bare" (click)="showSetup=false">Anuluj</button></div>
+      <div class="wizard-head"><div><span class="eyebrow">Nowa gra · Taboo</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div><button class="bare" (click)="showSetup=false">Anuluj</button></div>
       <div class="steps" role="progressbar" aria-valuemin="1" aria-valuemax="3" [attr.aria-valuenow]="step+1" [attr.aria-valuetext]="'Krok '+(step+1)+' z 3'">@for(i of [0,1,2];track i){<span [class.done]="i<=step"></span>}</div>
       @for(s of [step];track s){<div class="step" [class]="'step-'+stepDir">
         @if(step===0){
@@ -50,17 +50,36 @@
     </section>
     } @else {
     <section class="panel"><div class="section-head"><h2>Lobby</h2><button class="secondary compact" (click)="showResults=!showResults">{{showResults?'Ukryj wyniki':'Wyniki pokoju'}}</button></div>
-      <div class="invite"><label>Link zaproszenia<input readonly [value]="invite()" (focus)="$any($event.target).select()"></label><button class="secondary" (click)="copyInvite()">{{inviteCopied()?'Skopiowano':'Kopiuj'}}</button></div>
+      <div class="invite"><label>Link zaproszenia<input readonly [value]="invite()" (focus)="$any($event.target).select()"></label><button class="secondary" (click)="copyInvite()">{{inviteCopied()?'Skopiowano':'Kopiuj'}}</button><button class="secondary" [attr.aria-expanded]="showQr" aria-controls="invite-qr" (click)="showQr=!showQr;qrError=false">{{showQr?'Ukryj QR':'Pokaż QR'}}</button></div>
+      @if(showQr){<div id="invite-qr" class="qr-invite">
+        @if(!qrError){<img [src]="inviteQr()" (error)="qrError=true" width="280" height="280" [alt]="'Kod QR zaproszenia do pokoju '+r.id">}
+        @else{<p role="alert">Nie udało się załadować kodu. <button class="bare" (click)="qrError=false">Spróbuj ponownie</button></p>}
+        <div><h3>Zeskanuj i dołącz</h3><p>Otwórz aparat w telefonie i skieruj go na kod QR.</p><p class="small">Połącz się z tym samym Wi-Fi. Po otwarciu linku wpisz pseudonim i hasło pokoju.</p></div>
+      </div>}
       <ng-container *ngTemplateOutlet="roster;context:{lobby:true}"/>
       @if(admin()){<p class="small hint">Dotknij gracza, aby przenieść go do innej drużyny.</p>
-        <button class="primary" (click)="openSetup()">Nowa gra</button>
+        <div class="game-picker">
+          <span class="eyebrow">Następna rozgrywka</span><h3>W co gramy?</h3>
+          <label>Wybierz grę<select [ngModel]="selectedGame" (ngModelChange)="changeGame($event)" [disabled]="spinning()">@for(option of games;track option.id){<option [value]="option.id">{{option.name}}{{option.available?'':' · wkrótce'}}</option>}<option value="random">Losuj grę</option></select></label>
+          @if(selectedGame==='random'){
+            <div class="game-draw">
+              <div class="wheel-frame" aria-hidden="true"><div class="wheel-pointer"></div><div class="game-wheel" [style.transform]="'rotate('+wheelAngle+'deg)'" [style.transition-duration.ms]="spinDuration"><span class="wheel-label wheel-taboo">Taboo</span><span class="wheel-label wheel-letter">Gra na P</span></div><span class="wheel-hub">?</span></div>
+              <button class="secondary" [disabled]="spinning()" (click)="spinGame()">{{spinning()?'Losowanie…':drawnGame()?'Losuj ponownie':'Zakręć kołem'}}</button>
+              <p class="draw-result" role="status" aria-live="polite">@if(spinning()){Koło się kręci…}@else if(drawnGame();as drawn){Wylosowano: <strong>{{drawn.name}}</strong>}@else{Dwie gry, równe szanse. Zakręć kołem!}</p>
+            </div>
+          }
+          @if(chosenGame();as choice){
+            @if(choice.available){<button class="primary" [disabled]="spinning()" (click)="openSetup()">Zagraj w {{choice.name}}</button>}
+            @else{<div class="game-soon" role="status"><b>Gra na P — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo lub losuj ponownie.</p></div>}
+          }
+        </div>
         <details><summary>Ustawienia pokoju</summary><label>Nowe hasło<input type="password" [(ngModel)]="newPassword"></label><button class="secondary" (click)="send('password',{password:newPassword});newPassword=''">Zmień hasło</button></details>
       }@else{<p class="muted">Czekamy, aż administrator rozpocznie grę.</p>}
     </section>
     }
   } @else if(game();as g){
     <section class="panel game">
-      <div class="section-head"><h2>Forbidden Words</h2><span class="muted">Runda {{g.next?.round??g.config.rounds}} / {{g.config.rounds}}</span></div>
+      <div class="section-head"><h2>Taboo</h2><span class="muted">Runda {{g.next?.round??g.config.rounds}} / {{g.config.rounds}}</span></div>
       <div class="game-scores">Wynik gry: <b>Żółci {{g.scores.yellow}}</b> · <b>Czerwoni {{g.scores.red}}</b></div>
       <p class="small muted">Suma punktów za hasła: zgadnięte +1, pominięcie lub naruszenie −1. @if(g.turn){Bieżąca tura jest wliczona; wynik można poprawić przed zatwierdzeniem.}</p>
       @if(g.refilling&&g.state!=='GENERATING'){<p class="small muted" role="status">Uzupełniamy karty w tle. W zapasie: {{g.cardsRemaining}}.</p>}

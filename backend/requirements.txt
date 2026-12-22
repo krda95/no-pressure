@@ -4,3 +4,4 @@ redis>=5,<8
 openai>=1.68,<3
 pydantic>=2.10,<3
 pytest>=8,<10
+qrcode==8.2

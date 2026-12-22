@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 
 type Team = 'yellow' | 'red';
+type GameChoice = 'taboo' | 'letter' | 'random';
+interface GameOption { id:'taboo'|'letter'; name:string; available:boolean }
 interface Player { id:string; nickname:string; team:Team|'neutral'; connected:boolean; waiting:boolean }
 interface Card { id:string; word:string; forbidden_words:string[] }
 interface Attempt { card:Card; outcome:string; points:number; team:Team; corrections:unknown[] }
@@ -43,6 +45,15 @@ class App implements OnInit, OnDestroy {
   step=0; stepDir:'fwd'|'back'='fwd'; openPlayer:string|null=null;
   inviteCopied=signal(false);
   inviteOrigin=signal(location.origin);
+  showQr=false;
+  qrError=false;
+  readonly games:GameOption[]=[{id:'taboo',name:'Taboo',available:true},{id:'letter',name:'Gra na P',available:false}];
+  selectedGame:GameChoice='taboo';
+  drawnGame=signal<GameOption|null>(null);
+  spinning=signal(false);
+  wheelAngle=0;
+  spinDuration=3800;
+  private spinTimer?:ReturnType<typeof setTimeout>;
   pending=signal<{cardId:string;outcome:string}|null>(null);
   private pendingTimer?:ReturnType<typeof setTimeout>;
   private ws?:WebSocket;
@@ -57,7 +68,7 @@ class App implements OnInit, OnDestroy {
       if(cached && (!this.joinId || this.joinId===cached.roomId)){this.session.set(cached);this.connect();}
     }catch{sessionStorage.removeItem('party-session');}
   }
-  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.reconnect);this.ws?.close();}
+  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.reconnect);clearTimeout(this.spinTimer);this.ws?.close();}
   async enter(){
     this.error.set('');this.busy.set(true);
     try{
@@ -95,6 +106,7 @@ class App implements OnInit, OnDestroy {
     const ws=this.ws;this.ws=undefined;ws?.close();clearTimeout(this.reconnect);
     this.room.set(null);this.session.set(null);this.connected.set(false);
     sessionStorage.removeItem('party-session');this.page='landing';this.showSetup=false;this.showResults=false;this.error.set(message);
+    this.showQr=false;this.changeGame('taboo');
   }
   send(action:string, fields:Record<string,unknown>={}){
     this.error.set('');
@@ -102,10 +114,23 @@ class App implements OnInit, OnDestroy {
     this.ws.send(JSON.stringify({action,...fields}));
   }
   setup(){
+    if(!this.chosenGame()?.available||this.spinning())return;
     this.send('setup',{config:{...this.config,category:this.category==='custom'?this.customCategory.trim():this.category}});
     this.showSetup=false;
   }
-  openSetup(){this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  chosenGame(){return this.selectedGame==='random'?this.drawnGame():this.games.find(g=>g.id===this.selectedGame)??null;}
+  changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);}
+  spinGame(){
+    if(this.spinning()||!this.admin()||this.selectedGame!=='random')return;
+    const index=Math.random()<.5?0:1;
+    this.drawnGame.set(null);this.spinning.set(true);
+    this.spinDuration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3800;
+    // Sector centers are 90° (Taboo) and 270° (P); pointer is at 0°.
+    const target=index===0?270:90;
+    this.wheelAngle=Math.floor(this.wheelAngle/360)*360+1800+target;
+    this.spinTimer=setTimeout(()=>{this.drawnGame.set(this.games[index]);this.spinning.set(false);},this.spinDuration);
+  }
   go(d:number){this.stepDir=d>0?'fwd':'back';this.step=Math.min(2,Math.max(0,this.step+d));}
   stepValid(){
     const c=this.config,int=(v:unknown,lo:number,hi:number)=>Number.isInteger(v)&&(v as number)>=lo&&(v as number)<=hi;
@@ -118,6 +143,7 @@ class App implements OnInit, OnDestroy {
   label(team:string){return team==='yellow'?'Żółci':team==='red'?'Czerwoni':'Prowadzący';}
   players(team:string){return this.room()?.players.filter(p=>p.team===team)??[];}
   invite(){const url=new URL(this.inviteOrigin());url.searchParams.set('room',this.room()?.id??'');return url.toString();}
+  inviteQr(){return '/api/invite-qr?url='+encodeURIComponent(this.invite());}
   async copyInvite(){
     try{if(navigator.clipboard)await navigator.clipboard.writeText(this.invite());else{const el=document.createElement('textarea');el.value=this.invite();document.body.appendChild(el);el.select();if(!document.execCommand('copy'))throw Error();el.remove();}this.inviteCopied.set(true);setTimeout(()=>this.inviteCopied.set(false),1800);}catch{this.error.set('Skopiuj link ręcznie.');}
   }

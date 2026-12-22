@@ -7,7 +7,10 @@ from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field, ValidationError
+from fastapi.responses import Response
+from pydantic import BaseModel, Field, HttpUrl, ValidationError
+import qrcode
+from qrcode.image.svg import SvgPathFillImage
 from redis.asyncio import Redis
 
 from . import engine as e
@@ -156,6 +159,18 @@ async def options():
     if not origin and host:
         origin = f"http://{host}:{os.getenv('PUBLIC_PORT', '8080')}"
     return {**OPTIONS, "inviteOrigin": origin}
+
+
+@app.get("/api/invite-qr")
+def invite_qr(url: HttpUrl):
+    # Encode locally: the invitation is never sent to an external QR service.
+    if len(str(url)) > 1024:
+        raise HTTPException(422, "Invite URL is too long")
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=4)
+    qr.add_data(str(url))
+    qr.make(fit=True)
+    svg = qr.make_image(image_factory=SvgPathFillImage).to_string()
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/rooms")
