@@ -28,6 +28,10 @@ The queue targets 30 cards by default and may start with at least 15 accepted ca
 
 Scores sum every card: correct +1, skip/violation −1, unresolved 0. Five correct against three gives 5:3 before penalties. Current-turn points appear live in both game and room totals, can be corrected during review, and are not counted twice on confirmation.
 
+The scheduled player or administrator can start a turn by holding the start button for at least two seconds (mouse, touch, Space or Enter). Releasing early or leaving the button, hiding the page, switching room tabs, losing connection or changing the scheduled turn cancels the hold. The server checks permissions and the planned turn ID, rejects duplicate starts, and requires the scheduled player and administrator to be connected. Other administrator controls remain restricted.
+
+**Podejrzyj kartę** reveals the active card to the administrator. The describing player sees an eye icon while that card is revealed; it resets on a new card, pause, turn end or administrator transfer. Other players receive only the reveal indicator, never the secret card.
+
 ## Testing
 
 To diagnose card generation, run `docker compose logs -f --tail 100 backend` and click **Ponów** in the game. Logs show requested, returned and valid card counts for each attempt, plus API exception types and HTTP status codes. Provider exception text is omitted because it can contain credentials. Accepted cards are preserved when a batch is incomplete; retry generates only the remaining cards.
@@ -55,8 +59,9 @@ Run both a clean Docker build and manual acceptance before calling Milestone A f
 
 ## Verification status (development)
 
-- Twenty-one pytest tests passed inside the backend container, including language-review enforcement, bounded retries, partial refills, live score sums, corrections and no double counting on confirmation.
+- Twenty-eight pytest tests passed inside the backend container, including start permissions, stale/duplicate starts, next-turn starts, reveal privacy/reset, language-review enforcement, bounded retries, partial refills and live score sums.
 - Docker builds passed for the backend and production Angular frontend.
+- Hold-button component logic was checked at 1999/2000 ms, including one emission, captured turn context, early release, pointer exit, keyboard auto-repeat, disable/context changes, hidden-page cancellation and destruction cleanup. Native phone interaction still needs manual acceptance.
 - The QR SVG returned through the frontend proxy was decoded with macOS Vision and matched the LAN invite URL. A component-logic smoke check covered both wheel results, pointer alignment, preventing overlapping draws, coming-soon guards, cancellation and reduced motion. Browser visual verification was unavailable in the agent environment.
 - Compose configuration parsed successfully and the containers started. The options endpoint through the frontend proxy returned the detected LAN invite address.
 - Live API checks accepted Polish words/proper names and rejected untranslated titles, truncated names and English clues. A 30-card Polish Movies batch completed with 143 prior target exclusions (four bounded attempts, approximately 86 seconds); this is a single diagnostic run, not a latency or reliability guarantee.

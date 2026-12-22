@@ -231,6 +231,16 @@ def command(room, pid, msg):
         e.require(g and g["turn"] and (admin or g["turn"]["player"] == pid), "Not authorized")
         e.resolve(g, pid, msg.get("turnId"), msg.get("cardId"), msg.get("outcome"), msg.get("team"), now)
         return
+    if action == "start":
+        e.require(g and g["state"] in ("READY", "BETWEEN_TURNS"), "Not ready for next turn")
+        e.require(g["index"] < len(g["plan"]), "Game finished")
+        next_turn = g["plan"][g["index"]]
+        e.require(admin or next_turn["player"] == pid, "Only the next player or administrator can start")
+        e.require(msg.get("turnId") == next_turn["id"], "Stale turn")
+        e.require(e.player(room, next_turn["player"])["connected"], "Player unavailable")
+        e.require(e.player(room, room["admin"])["connected"], "Administrator unavailable")
+        e.start_turn(g, now)
+        return
     e.require(admin, "Administrator only")
     if action == "close":
         return "close"
@@ -275,10 +285,6 @@ def command(room, pid, msg):
         elif action == "preview":
             e.require(g["state"] == "READY", "Preview is only available before play")
             g["preview"] = not g["preview"]
-        elif action == "start":
-            e.require(g["index"] < len(g["plan"]), "Game finished")
-            e.require(e.player(room, g["plan"][g["index"]]["player"])["connected"], "Player unavailable")
-            e.start_turn(g, now)
         elif action == "reveal":
             e.require(g["state"] == "TURN_ACTIVE" and g["turn"]["card"], "No active card")
             e.require(g["turn"]["id"] == msg.get("turnId") and g["turn"]["card"]["id"] == msg.get("cardId"), "Stale card or turn")

@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, signal, computed } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
+import { HoldButton } from './hold-button';
 
 type Team = 'yellow' | 'red';
 type GameId = 'taboo' | 'letter' | 'spy' | 'revolver';
@@ -11,7 +12,7 @@ interface Player { id:string; nickname:string; team:Team|'neutral'; connected:bo
 interface Card { id:string; word:string; forbidden_words:string[] }
 interface Attempt { card:Card; outcome:string; points:number; team:Team; corrections:unknown[] }
 interface Slot { id:string; player:string; playerName:string; team:Team; round:number }
-interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
+interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; adminRevealed:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
 interface Config { rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
 interface Summary { id:string; config:Config; scores:Record<Team,number>; turns:Turn[] }
 interface Game { id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
@@ -19,7 +20,7 @@ interface Room { id:string; me:string; admin:string; players:Player[]; scores:Re
 interface Session { roomId:string; token:string }
 
 @Component({
-  selector:'app-root', imports:[FormsModule,NgTemplateOutlet], templateUrl:'./app.html',
+  selector:'app-root', imports:[FormsModule,NgTemplateOutlet,HoldButton], templateUrl:'./app.html',
   host:{'(document:click)':'dismissRoomSettings($event)','(document:keydown.escape)':'closeRoomSettings(true)'}
 })
 class App implements OnInit, OnDestroy {
@@ -124,6 +125,13 @@ class App implements OnInit, OnDestroy {
     this.error.set('');
     if(this.ws?.readyState!==WebSocket.OPEN||!this.connected()){this.error.set('Brak połączenia.');return;}
     this.ws.send(JSON.stringify({action,...fields}));
+  }
+  startTurn(contextKey:string){
+    const g=this.game(),r=this.room();
+    if(!g||!r||!['READY','BETWEEN_TURNS'].includes(g.state)||!g.cardsRemaining||!this.connected()||this.roomTab!=='main')return;
+    if(!this.admin()&&g.next?.player!==r.me)return;
+    if(contextKey!==g.id+':'+g.next?.id+':'+g.next?.player)return;
+    this.send('start',{turnId:g.next?.id});
   }
   selectRoomTab(tab:'main'|'results'){this.roomTab=tab;this.closeRoomSettings();}
   onRoomTabKey(event:KeyboardEvent){

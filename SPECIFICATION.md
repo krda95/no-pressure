@@ -59,7 +59,7 @@ A round consists of exactly one turn per team. Teams alternate, beginning with a
 Game flow:
 1. Choose configuration; generate and validate first card batch.
 2. Show ready state; optionally allow administrator to preview generated cards.
-3. Display next player and team; administrator manually starts the turn.
+3. Display next player and team; that scheduled player or the administrator starts the turn by holding the start button for at least two seconds, with a visible progress fill. Support touch, mouse, Space and Enter; cancel on early release, pointer exit, blur, hidden page, tab change, disconnect or a changed turn. Server independently verifies the starter, exact planned turn ID and both the scheduled player's and administrator's connection. Reject stale or duplicate starts without consuming another card.
 4. Server starts authoritative timer and reveals first card to active player.
 5. Correct/skip/violation resolves current card and immediately advances to next card.
 6. Timer expiry ends turn automatically; administrator can also end a turn early or pause/resume.
@@ -85,6 +85,7 @@ Suggested game states: CONFIGURING, GENERATING, READY, BETWEEN_TURNS, TURN_ACTIV
 - Pause freezes server time and hides the active card (including any revealed admin copy). Resume restores remaining time and the same card. Timer belongs to backend; clients display a synchronized countdown.
 - All players see team scores, active player/team, remaining time and round/turn progress, not the secret card.
 - Administrator sees secret card only after an explicit reveal request, unless they are the active player. Reveal resets on each new card. Card payload is not included in unauthorized WebSocket messages, room snapshots or client stores. Pre-game card preview is optional, hidden by default; admin knowingly sacrifices surprise by opening it.
+- Label the administrator's reveal action Podejrzyj kartę. The active player sees an eye icon with accessible text while their card is explicitly revealed to the administrator. Expose only a boolean indicator to other players, never the card contents. Reset it on a new card, pause, turn end or administrator transfer.
 
 ### Forbidden Words (Taboo-style)
 The active player describes a single-word target without saying it or the three generated forbidden words. Other eligible players guess verbally; no typed answers or automatic speech evaluation. Mark violations manually. Exactly three forbidden words per card.

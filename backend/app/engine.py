@@ -216,6 +216,7 @@ def public_turn(turn, reveal=False, review=False, now=None):
     if not turn:
         return None
     data = {k: turn[k] for k in ("id", "player", "playerName", "team", "round", "remaining", "deadline", "waiting")}
+    data["adminRevealed"] = bool(turn.get("revealed") and turn.get("card") and turn["deadline"] is not None)
     if turn["deadline"] is not None:
         data["remaining"] = max(0, turn["deadline"]-(now if now is not None else time.time()))
     if turn["deadline"] is not None and turn["card"]:
