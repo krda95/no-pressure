@@ -19,7 +19,7 @@ Create a room, choose a team as admin, then use the invite link/room ID and pass
 ## Testing
 
 ```sh
-docker compose run --rm backend pytest -q
+docker compose run --rm backend python -m pytest -q
 ```
 
 Pure unit tests cover turn ordering, score correction, stale card resolution, pause/timeout, card privacy and AI card validation. No integration or automated E2E tests.
@@ -41,7 +41,7 @@ Run both a clean Docker build and manual acceptance before calling Milestone A f
 
 ## Verification status (development)
 
-- Seven pure pytest tests passed with locally available Python dependencies.
-- Angular strict AOT compilation (including template checking) passed using the locally available Angular 22 toolchain.
-- Compose configuration parsed successfully.
-- Production Angular bundling was not verified: the local CLI terminated with exit code 134, and a clean offline dependency installation failed. Docker Desktop's engine was not available, so containers, real Redis, real AI requests and LAN multiplayer have not been exercised. The source does not depend on the temporary local toolchain used for verification.
+- Ten pytest tests passed inside the backend container, including LAN invite configuration.
+- Docker builds passed for the backend and production Angular frontend.
+- Compose configuration parsed successfully and the containers started. The options endpoint through the frontend proxy returned the detected LAN invite address.
+- Real AI requests and multiplayer from separate devices still require manual verification.
