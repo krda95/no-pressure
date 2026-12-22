@@ -62,11 +62,13 @@
     <section class="panel game">
       <div class="section-head"><h2>Forbidden Words</h2><span class="muted">Runda {{g.next?.round??g.config.rounds}} / {{g.config.rounds}}</span></div>
       <div class="game-scores">Wynik gry: <b>Żółci {{g.scores.yellow}}</b> · <b>Czerwoni {{g.scores.red}}</b></div>
+      <p class="small muted">Suma punktów za hasła: zgadnięte +1, pominięcie lub naruszenie −1. @if(g.turn){Bieżąca tura jest wliczona; wynik można poprawić przed zatwierdzeniem.}</p>
+      @if(g.refilling&&g.state!=='GENERATING'){<p class="small muted" role="status">Uzupełniamy karty w tle. W zapasie: {{g.cardsRemaining}}.</p>}
       @if(g.error){<div class="error">{{g.error}} @if(admin()){<button class="secondary" (click)="send('retry')">Ponów</button>}</div>}
       @if(g.state==='GENERATING'){
         <div class="center"><h1>{{g.error?'Nie udało się wygenerować kart':'Generujemy karty…'}}</h1><p>AI przygotowuje zestaw unikalnych haseł.</p>@if(g.error&&admin()){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
       } @else if(g.state==='READY'||g.state==='BETWEEN_TURNS'){
-        <div class="center"><span class="team-chip" [class]="g.next?.team">{{label(g.next?.team??'')}}</span><h1>{{name(g.next?.player??'')}}</h1><p>Następny gracz opisuje hasła.</p>@if(admin()){<button class="primary" (click)="send('start')">Rozpocznij turę</button><button class="bare" (click)="send('skipPlayer')">Pomiń niedostępnego gracza</button>@if(g.state==='READY'){<button class="bare" (click)="preview()">{{g.preview?'Ukryj':'Podejrzyj'}} karty</button>}}@else{<p class="muted">Czekamy na rozpoczęcie tury.</p>}</div>
+        <div class="center"><span class="team-chip" [class]="g.next?.team">{{label(g.next?.team??'')}}</span><h1>{{name(g.next?.player??'')}}</h1><p>Następny gracz opisuje hasła.</p>@if(admin()){<button class="primary" [disabled]="g.cardsRemaining===0" (click)="send('start')">{{g.cardsRemaining===0?'Czekamy na karty…':'Rozpocznij turę'}}</button><button class="bare" (click)="send('skipPlayer')">Pomiń niedostępnego gracza</button>@if(g.state==='READY'){<button class="bare" (click)="preview()">{{g.preview?'Ukryj':'Podejrzyj'}} karty</button>}}@else{<p class="muted">Czekamy na rozpoczęcie tury.</p>}</div>
         @if(g.preview){<div class="preview">@for(c of g.preview;track c.id){<div><b>{{c.word}}</b><p>{{c.forbidden_words.join(' · ')}}</p></div>}</div>}
       } @else if(g.state==='TURN_ACTIVE'||g.state==='TURN_PAUSED'){
         <div class="turn-head"><span class="team-chip" [class]="g.turn?.team">{{label(g.turn?.team??'')}}</span><strong>{{name(g.turn?.player??'')}}</strong></div>
@@ -82,6 +84,7 @@
         @if(admin()){<div class="admin-bar" role="group" aria-label="Sterowanie administratora"><span>Admin</span>@if(g.state==='TURN_ACTIVE'){<button class="chip" (click)="send('pause')">Pauza</button>}@else{<button class="chip" (click)="send('resume')">Wznów</button>}<button class="chip" (click)="send('end')">Zakończ turę</button>@if(g.state==='TURN_PAUSED'){<button class="chip" (click)="send('skipPlayer')">Pomiń gracza</button>}</div>}
       } @else if(g.state==='TURN_REVIEW'){
         <h1>Podsumowanie tury</h1><p>{{name(g.turn?.player??'')}} · {{label(g.turn?.team??'')}}</p>
+        <p>Punkty tej tury: <b>Żółci {{g.turn?.scores?.yellow??0}}</b> · <b>Czerwoni {{g.turn?.scores?.red??0}}</b></p>
         @for(a of g.turn?.attempts??[];track a.card.id){<div class="attempt"><div><strong>{{a.card.word}}</strong><small>{{a.outcome}} · {{a.card.forbidden_words.join(', ')}}</small></div>@if(admin()){<div class="field-grid"><select aria-label="Punkty" [ngModel]="a.points" (ngModelChange)="correct(a,+$event,a.team)"><option [ngValue]="1">+1</option><option [ngValue]="0">0</option><option [ngValue]="-1">−1</option></select><select aria-label="Drużyna" [ngModel]="a.team" (ngModelChange)="correct(a,a.points,$event)"><option value="yellow">Żółci</option><option value="red">Czerwoni</option></select></div>}@else{<strong>{{a.points>0?'+':''}}{{a.points}} · {{label(a.team)}}</strong>}</div>}
         @empty{<p class="muted">Brak rozegranych kart.</p>}
         @if(admin()){<button class="primary" (click)="send('confirm',{turnId:g.turn?.id})">Zatwierdź i przejdź dalej</button>}@else{<p>Czekamy na zatwierdzenie administratora.</p>}

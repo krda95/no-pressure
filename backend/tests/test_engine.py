@@ -104,3 +104,42 @@ def test_skip_disconnected_player_records_zero():
     e.skip_unavailable({"players": players, "admin":"admin"}, g)
     e.confirm(g)
     assert e.scores(g["turns"]) == {"yellow":0,"red":0}
+
+
+def test_scores_sum_every_card_and_include_current_turn_without_double_counting():
+    room = {"id": "room", "admin": "r", "games": [], "players": [member("r", "red"), member("y", "yellow")]}
+    g = e.new_game(room, {"rounds": 1, "duration": 60, "mode": "team"})
+    room["game"] = g
+    g["plan"].sort(key=lambda slot: slot["team"] != "red")
+    g.update(state="READY", queue=[card(str(i)) for i in range(20)])
+
+    for correct_count in (5, 3):
+        e.start_turn(g, 100)
+        turn = g["turn"]
+        for i in range(correct_count):
+            e.resolve(g, turn["player"], turn["id"], turn["card"]["id"], "correct", None, 101+i)
+        e.end_turn(g)
+        before = e.snapshot(room, "r")
+        assert before["game"]["turn"]["scores"][turn["team"]] == correct_count
+        e.confirm(g)
+        after = e.snapshot(room, "r")
+        assert before["scores"] == after["scores"]
+        assert before["game"]["scores"] == after["game"]["scores"]
+
+    assert e.summary(g)["scores"] == {"red": 5, "yellow": 3}
+    assert e.total_scores(room) == {"red": 5, "yellow": 3}
+
+
+def test_three_correct_two_violations_sum_to_one_and_review_correction_updates_totals():
+    g = game()
+    g["queue"].extend(card(str(i)) for i in range(10))
+    turn = g["turn"]
+    room = {"game": g, "games": []}
+    for i, outcome in enumerate(["correct"] * 3 + ["violation"] * 2):
+        e.resolve(g, turn["player"], turn["id"], turn["card"]["id"], outcome, None, 101+i)
+    assert e.total_scores(room)[turn["team"]] == 1
+    e.end_turn(g)
+    e.correct(g, "admin", turn["attempts"][3]["card"]["id"], 1, turn["team"])
+    assert e.total_scores(room)[turn["team"]] == 3
+    e.confirm(g)
+    assert e.total_scores(room)[turn["team"]] == 3

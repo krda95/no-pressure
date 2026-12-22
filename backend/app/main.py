@@ -18,6 +18,7 @@ TTL = int(os.getenv("ROOM_TTL_SECONDS", "3600"))
 BATCH = int(os.getenv("CARD_BATCH_SIZE", "30"))
 THRESHOLD = int(os.getenv("CARD_REFILL_THRESHOLD", "15"))
 RETRIES = int(os.getenv("AI_RETRIES", "3"))
+START_CARDS = max(1, min(BATCH, THRESHOLD))
 repo = RoomRepository(Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0")), TTL)
 locks = defaultdict(asyncio.Lock)
 sockets = defaultdict(dict)
@@ -102,8 +103,12 @@ async def generation(rid, gid, config, excluded, count):
         if cards:
             room["generated"].extend(normalize(c["word"]) for c in cards)
             g["queue"].extend(cards)
-        if g["state"] == "GENERATING" and len(g["queue"]) >= BATCH:
+        if g["state"] == "GENERATING" and len(g["queue"]) >= START_CARDS:
             g["state"] = "READY"
+        # A partial refill with usable cards is progress, not a blocking failure.
+        # Subsequent game commands top up the queue again when necessary.
+        if cards and g["state"] != "GENERATING":
+            g["error"] = None
         # Provider failure is recoverable via retry, with no automatic unbounded loop.
         await persist(room)
 
@@ -115,7 +120,7 @@ def launch(room, force=False):
     if g["refilling"] or (not g["error"] and len(g["queue"]) < THRESHOLD) or force:
         g["refilling"] = True
         g["error"] = None
-        count = BATCH - len(g["queue"]) if g["state"] == "GENERATING" else BATCH
+        count = max(0, BATCH - len(g["queue"]))
         tasks[rid] = asyncio.create_task(generation(rid, g["id"], g["config"], list(room["generated"]), count))
 
 
@@ -322,6 +327,12 @@ async def websocket(ws: WebSocket, rid: str):
             if g and g["state"] == "TURN_ACTIVE" and not {g["turn"]["player"], room["admin"]}.issubset(live):
                 e.pause(g, time.time())
             known.add(rid)
+            # Old unused cards have not passed the new language review.
+            # Keep the active card, attempts and scores intact on reconnect.
+            if g and g["state"] != "GAME_FINISHED" and g.get("card_policy") != e.CARD_POLICY:
+                g.update(queue=[], card_policy=e.CARD_POLICY, error=None, refilling=True)
+                if g["state"] == "READY":
+                    g["state"] = "GENERATING"
             launch(room)
             await persist(room)
         while True:

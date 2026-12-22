@@ -8,6 +8,7 @@ import uuid
 from collections import Counter
 
 TEAMS = ("yellow", "red")
+CARD_POLICY = 2
 
 
 class RuleError(ValueError):
@@ -62,7 +63,7 @@ def plan(players, rounds):
 
 
 def new_game(room, config):
-    return {"id": uid(), "config": config, "state": "GENERATING", "error": None, "refilling": True,
+    return {"id": uid(), "config": config, "card_policy": CARD_POLICY, "state": "GENERATING", "error": None, "refilling": True,
             "queue": [], "plan": plan(room["players"], config["rounds"]), "index": 0,
             "turns": [], "turn": None, "preview": False}
 
@@ -75,10 +76,16 @@ def scores(turns):
     return result
 
 
+def game_scores(game):
+    # Current attempts are provisional until review; confirm moves the same
+    # turn to history, so it must never be counted twice.
+    return scores(game["turns"] + ([game["turn"]] if game["turn"] else []))
+
+
 def total_scores(room):
     result = dict.fromkeys(TEAMS, 0)
     for game in room["games"] + ([room["game"]] if room["game"] else []):
-        for team, count in scores(game["turns"]).items():
+        for team, count in game_scores(game).items():
             result[team] += count
     return result
 
@@ -237,7 +244,8 @@ def snapshot(room, pid, now=None):
         t = g["turn"]
         reveal = bool(t and g["state"] == "TURN_ACTIVE" and (t["player"] == pid or admin and t["revealed"]))
         game = {k: g[k] for k in ("id", "config", "state", "plan", "index", "error", "refilling")}
-        game["scores"] = scores(g["turns"])
+        game["scores"] = game_scores(g)
+        game["cardsRemaining"] = len(g["queue"])
         game["turn"] = public_turn(t, reveal, g["state"] == "TURN_REVIEW", now)
         game["next"] = g["plan"][g["index"]] if g["index"] < len(g["plan"]) else None
         if admin and g["preview"] and g["state"] == "READY":

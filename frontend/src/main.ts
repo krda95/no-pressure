@@ -11,7 +11,7 @@ interface Slot { id:string; player:string; playerName:string; team:Team; round:n
 interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
 interface Config { rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
 interface Summary { id:string; config:Config; scores:Record<Team,number>; turns:Turn[] }
-interface Game { id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
+interface Game { id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
 interface Room { id:string; me:string; admin:string; players:Player[]; scores:Record<Team,number>; games:Summary[]; game:Game|null; serverTime:number }
 interface Session { roomId:string; token:string }
 

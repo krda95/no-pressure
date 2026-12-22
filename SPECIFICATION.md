@@ -75,9 +75,10 @@ Suggested game states: CONFIGURING, GENERATING, READY, BETWEEN_TURNS, TURN_ACTIV
 - All players: either team guesses; the active player or administrator explicitly selects the team that guessed correctly.
 - Skip and violation always penalize the describing player's team regardless of guessing mode.
 - Team totals may be negative; no score floor.
+- Game and room scores are the sum of all per-card points, never a count of won rounds. Five correct answers against three means 5:3 before penalties. Show the provisional current-turn total live and during review; confirming moves it to history without counting it twice.
 - Both active player and administrator may mark correct or skip/violation. Other participants cannot.
 - Resolve each card exactly once, including when two clients act at the same time. Server rejects stale turn/card IDs and duplicate resolution. Only one next card is issued.
-- Admin may correct any outcome (-1, 0, +1) and credited team at turn review. Keep an audit of score changes within the active room. Review confirmation finalizes the turn and updates cumulative results; no double counting.
+- Admin may correct any outcome (-1, 0, +1) and credited team at turn review. Keep an audit of score changes within the active room. Corrections update provisional totals immediately; review confirmation finalizes the turn without double counting.
 - Pause freezes server time and hides the active card (including any revealed admin copy). Resume restores remaining time and the same card. Timer belongs to backend; clients display a synchronized countdown.
 - All players see team scores, active player/team, remaining time and round/turn progress, not the secret card.
 - Administrator sees secret card only after an explicit reveal request, unless they are the active player. Reveal resets on each new card. Card payload is not included in unauthorized WebSocket messages, room snapshots or client stores. Pre-game card preview is optional, hidden by default; admin knowingly sacrifices surprise by opening it.
@@ -91,13 +92,15 @@ The active player describes a single-word target using only spoken words that be
 ## 6. AI card generation
 
 - Generate all cards with AI, not a static fallback word list. Card targets must be single words, appropriate to selected language, category and difficulty.
+- All targets and forbidden clues must use the selected language; genuine proper names are allowed. Prefer official Polish titles in Polish games. Reject untranslated common words, spelling mistakes and truncated multiword titles. An independent AI review must accept each structurally valid candidate before it enters the queue; incomplete review responses fail closed. Semantic language review is probabilistic and cannot guarantee perfect classification.
 - Forbidden Words response: JSON object with cards array; each card has word and forbidden_words (exactly three distinct, relevant, nonempty entries, different from target).
 - Letter Game response: JSON object with cards array; each card has word. Prompt includes allowed letter and asks for targets that can reasonably be described with that letter.
 - Provider API returns structured data; the game module supplies prompt template, variables and response schema. API secret is server-only.
-- Generate an initial batch of 30 valid cards before enabling start; replenish in background in batches of 30 when unused queue falls below 15. Both thresholds are configurable. Only one refill may run per game at once.
+- Target 30 unused cards; replenish in background when the unused queue falls below 15. Both thresholds are configurable. If bounded attempts produce at least 15 initial cards (the smaller of batch size and refill threshold, minimum 1), allow start and top up during play. A partial refill with valid cards permits play without a blocking incomplete-batch banner. Only one refill may run per game at once; each refill requests the number needed to reach the target, rather than always 30 additional cards.
 - Normalize target words (Unicode normalization, case-insensitive comparison and whitespace trim); reject multiword/empty targets and duplicates within a batch or across the entire room, including previously generated but unused cards. Keep a room-level registry until expiry.
 - Include previously generated words (or relevant bounded exclusions) in next prompt; backend deduplication remains authoritative. Never trust prompts alone.
 - Game-specific validation and relevance instructions; bounded retries for malformed responses, insufficient valid cards, network failures or provider errors. Do not block the entire server during AI requests.
+- Generate surplus candidates (up to 45 per attempt), broaden subtopics within the chosen category, and exclude rejected proposals from further attempts. Quality attempts are bounded by AI_RETRIES + 3; API errors have a separate AI_RETRIES budget. Back off transient rate limits/server/connection errors; stop immediately on invalid credentials, permanent request errors or exhausted API quota.
 - No new turn until first batch is ready. Initial failure shows recoverable error and retry to administrator.
 - Refill failure: continue with remaining cards; retry with sensible bounds. If queue empties mid-turn, pause without consuming turn time, show waiting status, and allow admin to resume after cards arrive. No penalty for provider failure.
 - Unused cards do not transfer to subsequent games, but their normalized targets remain excluded within the room.

@@ -16,6 +16,12 @@ You can override detection with `LAN_IP=192.168.1.10 ./start.sh`, or set `PUBLIC
 
 Create a room, choose a team as admin, then use the invite link/room ID and password from the second device. Start Forbidden Words with e.g. 2 rounds, 15 seconds per turn, then confirm each review. AI generation requires an API key with access to the configured model; there is no static fallback.
 
+Cards pass structural checks and an independent AI language/quality review before use. Polish games require Polish targets and clues, allowing genuine proper names and established Polish movie titles. Generation requests surplus candidates and excludes rejected suggestions on subsequent bounded attempts. The language reviewer is probabilistic; occasional classification mistakes remain possible. This extra review uses an additional API call per candidate batch.
+
+The queue targets 30 cards by default and may start with at least 15 accepted cards after bounded attempts. Partial refills preserve progress and play continues with available cards. Existing unused cards from before the language-review update are discarded on reconnect; scores, history and the current active card are preserved.
+
+Scores sum every card: correct +1, skip/violation −1, unresolved 0. Five correct against three gives 5:3 before penalties. Current-turn points appear live in both game and room totals, can be corrected during review, and are not counted twice on confirmation.
+
 ## Testing
 
 To diagnose card generation, run `docker compose logs -f --tail 100 backend` and click **Ponów** in the game. Logs show requested, returned and valid card counts for each attempt, plus API exception types and HTTP status codes. Provider exception text is omitted because it can contain credentials. Accepted cards are preserved when a batch is incomplete; retry generates only the remaining cards.
@@ -43,7 +49,8 @@ Run both a clean Docker build and manual acceptance before calling Milestone A f
 
 ## Verification status (development)
 
-- Twelve pytest tests passed inside the backend container, including LAN invite configuration and safe generation diagnostics.
+- Twenty-one pytest tests passed inside the backend container, including language-review enforcement, bounded retries, partial refills, live score sums, corrections and no double counting on confirmation.
 - Docker builds passed for the backend and production Angular frontend.
 - Compose configuration parsed successfully and the containers started. The options endpoint through the frontend proxy returned the detected LAN invite address.
-- Real AI requests and multiplayer from separate devices still require manual verification.
+- Live API checks accepted Polish words/proper names and rejected untranslated titles, truncated names and English clues. A 30-card Polish Movies batch completed with 143 prior target exclusions (four bounded attempts, approximately 86 seconds); this is a single diagnostic run, not a latency or reliability guarantee.
+- Multiplayer from separate devices still requires manual verification.
