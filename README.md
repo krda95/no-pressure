@@ -18,6 +18,8 @@ Create a room, choose a team as admin, then use the invite link/room ID and pass
 
 ## Testing
 
+To diagnose card generation, run `docker compose logs -f --tail 100 backend` and click **Ponów** in the game. Logs show requested, returned and valid card counts for each attempt, plus API exception types and HTTP status codes. Provider exception text is omitted because it can contain credentials. Accepted cards are preserved when a batch is incomplete; retry generates only the remaining cards.
+
 ```sh
 docker compose run --rm backend python -m pytest -q
 ```
@@ -41,7 +43,7 @@ Run both a clean Docker build and manual acceptance before calling Milestone A f
 
 ## Verification status (development)
 
-- Ten pytest tests passed inside the backend container, including LAN invite configuration.
+- Twelve pytest tests passed inside the backend container, including LAN invite configuration and safe generation diagnostics.
 - Docker builds passed for the backend and production Angular frontend.
 - Compose configuration parsed successfully and the containers started. The options endpoint through the frontend proxy returned the detected LAN invite address.
 - Real AI requests and multiplayer from separate devices still require manual verification.

@@ -86,7 +86,9 @@ async def generation(rid, gid, config, excluded, count):
         error = None
     except IncompleteBatch as exc:
         cards = exc.cards
-        error = "Card generation incomplete. Check the API key/model or retry."
+        error = f"Wygenerowano {len(cards)} z {count} brakujących kart. Zapisano postęp — kliknij Ponów, aby uzupełnić karty."
+        if exc.last_error:
+            error += f" Błąd API: {exc.last_error}. Szczegóły w logach backendu."
     except Exception:
         cards = []
         error = "Card generation failed. Check the API key/model or retry."
