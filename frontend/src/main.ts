@@ -21,7 +21,7 @@ interface Session { roomId:string; token:string }
 
 @Component({
   selector:'app-root', imports:[FormsModule,NgTemplateOutlet,HoldButton], templateUrl:'./app.html',
-  host:{'(document:click)':'dismissRoomSettings($event)','(document:keydown.escape)':'closeRoomSettings(true)'}
+  host:{'(document:click)':'dismissRoomPopovers($event)','(document:keydown.escape)':'closeRoomPopovers()'}
 })
 class App implements OnInit, OnDestroy {
   room=signal<Room|null>(null);
@@ -47,6 +47,8 @@ class App implements OnInit, OnDestroy {
   newPassword=''; showSetup=false; showOrder=false;
   roomTab:'main'|'results'='main';
   roomSettingsOpen=false;
+  shareOpen=false;
+  shareQrError=false;
   step=0; stepDir:'fwd'|'back'='fwd'; openPlayer:string|null=null;
   inviteCopied=signal(false);
   inviteOrigin=signal(location.origin);
@@ -120,7 +122,7 @@ class App implements OnInit, OnDestroy {
     const ws=this.ws;this.ws=undefined;ws?.close();clearTimeout(this.reconnect);
     this.room.set(null);this.session.set(null);this.connected.set(false);
     sessionStorage.removeItem('party-session');this.page='landing';this.showSetup=false;this.roomTab='main';this.closeRoomSettings();this.error.set(message);
-    this.showQr=false;this.changeGame('taboo');
+    this.showQr=false;this.closeShare();this.changeGame('taboo');
   }
   send(action:string, fields:Record<string,unknown>={}){
     this.error.set('');
@@ -134,7 +136,7 @@ class App implements OnInit, OnDestroy {
     if(contextKey!==g.id+':'+g.next?.id+':'+g.next?.player)return;
     this.send('start',{turnId:g.next?.id});
   }
-  selectRoomTab(tab:'main'|'results'){this.roomTab=tab;this.closeRoomSettings();}
+  selectRoomTab(tab:'main'|'results'){this.roomTab=tab;this.closeRoomSettings();this.closeShare();}
   onRoomTabKey(event:KeyboardEvent){
     let tab:'main'|'results';
     if(event.key==='ArrowRight'||event.key==='ArrowLeft')tab=this.roomTab==='main'?'results':'main';
@@ -147,8 +149,16 @@ class App implements OnInit, OnDestroy {
     const wasOpen=this.roomSettingsOpen;this.roomSettingsOpen=false;this.newPassword='';
     if(focus&&wasOpen)document.getElementById('room-settings-button')?.focus();
   }
-  dismissRoomSettings(event:MouseEvent){
+  toggleRoomSettings(){this.closeShare();this.roomSettingsOpen=!this.roomSettingsOpen;this.newPassword='';}
+  toggleShare(){this.closeRoomSettings();this.shareOpen=!this.shareOpen;this.shareQrError=false;}
+  closeShare(focus=false){
+    const wasOpen=this.shareOpen;this.shareOpen=false;
+    if(focus&&wasOpen)document.getElementById('room-share-button')?.focus();
+  }
+  closeRoomPopovers(){this.closeRoomSettings(true);this.closeShare(true);}
+  dismissRoomPopovers(event:MouseEvent){
     if(this.roomSettingsOpen&&(!(event.target instanceof Element)||!event.target.closest('.room-settings')))this.closeRoomSettings();
+    if(this.shareOpen&&(!(event.target instanceof Element)||!event.target.closest('.room-share')))this.closeShare();
   }
   setup(){
     if(!this.chosenGame()?.available||this.spinning())return;

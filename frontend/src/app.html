@@ -1,5 +1,17 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><mask id="np-red" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><circle cx="50" cy="50" r="45" fill="#fff"/><circle cx="52.6" cy="49" r="43.2" fill="#000"/></mask><mask id="np-amber" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><circle cx="50" cy="50" r="38" fill="#fff"/><circle cx="47.6" cy="50.9" r="36.4" fill="#000"/></mask><symbol id="np-logo" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#000"/><circle cx="50" cy="50" r="45" fill="#d23a22" mask="url(#np-red)"/><circle cx="50" cy="50" r="38" fill="#e9a23b" mask="url(#np-amber)"/></symbol></defs></svg>
-<header class="topbar"><div class="brand"><svg class="logo" aria-hidden="true"><use href="#np-logo"/></svg> No Pressure</div>@if(room();as r){<span class="room-code">Pokój {{r.id}}</span>}</header>
+<header class="topbar"><div class="brand"><svg class="logo" aria-hidden="true"><use href="#np-logo"/></svg> No Pressure</div>@if(room();as r){
+  <div class="room-share"><span class="room-code">Pokój {{r.id}}</span>
+    <button id="room-share-button" class="room-share-button" type="button" title="Udostępnij pokój" aria-label="Udostępnij pokój" [attr.aria-expanded]="shareOpen" aria-controls="room-share-panel" (click)="toggleShare()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 10v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9"/></svg></button>
+    @if(shareOpen){<div id="room-share-panel" class="room-share-popover" role="region" aria-labelledby="room-share-title">
+      <div class="section-head"><h3 id="room-share-title">Zaproś do pokoju</h3><button class="bare" type="button" aria-label="Zamknij udostępnianie" (click)="closeShare(true)">×</button></div>
+      <div class="share-link"><label>Link zaproszenia<input readonly [value]="invite()" (focus)="$any($event.target).select()"></label><button class="secondary" type="button" (click)="copyInvite()">{{inviteCopied()?'Skopiowano':'Kopiuj'}}</button></div>
+      @if(!shareQrError){<img class="share-qr" [src]="inviteQr()" (error)="shareQrError=true" width="240" height="240" [alt]="'Kod QR zaproszenia do pokoju '+r.id">}
+      @else{<p class="small" role="alert">Nie udało się załadować kodu QR. <button class="bare" type="button" (click)="shareQrError=false">Spróbuj ponownie</button></p>}
+      <p class="small muted">Zeskanuj kod aparatem telefonu. Połącz się z tym samym Wi-Fi i wpisz hasło pokoju.</p>
+      @if(game()){<p class="small muted">Nowe osoby dołączą jako widzowie i zagrają od następnej rozgrywki.</p>}
+    </div>}
+  </div>
+}</header>
 @if(room()&&!connected()){<div class="reconnect" role="status"><span class="spinner" aria-hidden="true"></span>Łączę ponownie…</div>}
 <main [class.offline]="!!room()&&!connected()" [attr.aria-busy]="!!room()&&!connected()">
 @if(error()){<div class="error" role="alert">{{error()}} <button class="bare" (click)="error.set('')">×</button></div>}
@@ -26,7 +38,7 @@
     </div>
     @if(admin()){
       <div class="room-settings">
-        <button id="room-settings-button" class="room-settings-button" title="Ustawienia pokoju" aria-label="Ustawienia pokoju" [attr.aria-expanded]="roomSettingsOpen" aria-controls="room-settings-panel" (click)="roomSettingsOpen=!roomSettingsOpen;newPassword=''">
+        <button id="room-settings-button" class="room-settings-button" title="Ustawienia pokoju" aria-label="Ustawienia pokoju" [attr.aria-expanded]="roomSettingsOpen" aria-controls="room-settings-panel" (click)="toggleRoomSettings()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.37,4.76 L10.26,2.15 L13.74,2.15 L14.63,4.76 L15.25,5.02 L17.74,3.81 L20.19,6.26 L18.98,8.75 L19.24,9.37 L21.85,10.26 L21.85,13.74 L19.24,14.63 L18.98,15.25 L20.19,17.74 L17.74,20.19 L15.25,18.98 L14.63,19.24 L13.74,21.85 L10.26,21.85 L9.37,19.24 L8.75,18.98 L6.26,20.19 L3.81,17.74 L5.02,15.25 L4.76,14.63 L2.15,13.74 L2.15,10.26 L4.76,9.37 L5.02,8.75 L3.81,6.26 L6.26,3.81 L8.75,5.02 Z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
         @if(roomSettingsOpen){<div id="room-settings-panel" class="room-settings-popover" role="region" aria-labelledby="room-settings-title">
@@ -41,7 +53,7 @@
   @if(!game()){
     @if(admin()&&showSetup){
     <section class="panel wizard" aria-labelledby="wizard-title">
-      <div class="wizard-head"><div><span class="eyebrow">Nowa gra · Taboo</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div><button class="bare" (click)="showSetup=false">Anuluj</button></div>
+      <div class="wizard-head"><div><span class="eyebrow">Nowa gra · Taboo</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div></div>
       <div class="steps" role="progressbar" aria-valuemin="1" aria-valuemax="3" [attr.aria-valuenow]="step+1" [attr.aria-valuetext]="'Krok '+(step+1)+' z 3'">@for(i of [0,1,2];track i){<span [class.done]="i<=step"></span>}</div>
       @for(s of [step];track s){<div class="step" [class]="'step-'+stepDir">
         @if(step===0){
@@ -65,7 +77,7 @@
           <p class="small">AI wygeneruje karty po zatwierdzeniu. Może to potrwać kilka sekund.</p>
         }
       </div>}
-      <div class="wizard-nav">@if(step>0){<button class="secondary" (click)="go(-1)">Wstecz</button>}@if(step<2){<button class="primary" [disabled]="!stepValid()" (click)="go(1)">Dalej</button>}@else{<button class="primary" (click)="setup()">Wygeneruj karty AI</button>}</div>
+      <div class="wizard-nav"><button class="secondary" type="button" (click)="showSetup=false">Anuluj</button>@if(step<2){<button class="primary" type="button" [disabled]="!stepValid()" (click)="go(1)">Dalej</button>}@else{<button class="primary" type="button" (click)="setup()">Wygeneruj karty AI</button>}@if(step>0){<button class="bare wizard-back" type="button" (click)="go(-1)">← Wstecz</button>}</div>
     </section>
     } @else {
     <section class="panel" aria-label="Lobby pokoju">

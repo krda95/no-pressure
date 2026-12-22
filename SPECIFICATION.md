@@ -30,6 +30,7 @@ A future SQL store (e.g. Supabase/PostgreSQL) can archive completed rooms; this 
 - The creator selects a room password and automatically becomes its single administrator.
 - A generated six-digit Room ID uniquely identifies an active room. Use an invite link or QR code to open the join screen; ask for password and nickname separately.
 - The lobby offers both copy-link and show/hide-QR controls. Generate the QR locally from the exact invite URL, including its LAN IP and port; never encode the room password or participant credential. Explain same-Wi-Fi access next to the code.
+- A share icon beside the room number also opens a compact link/QR popover, accessible to all participants in every room view and during a running game. Close it on outside click or Escape, restore trigger focus when explicitly closed, and do not keep both share and settings popovers open together. Keep the existing waiting-spectator behavior for mid-game joins clear in the popover.
 - Maximum 20 connected/registered room participants, including the administrator. Use a server-generated participant ID and private session credential, not nickname, for identity and reconnect. Do not expose passwords or credentials to others.
 - Players select Yellow or Red. Administrator may join either team or remain a neutral non-playing host. Neutral host is not included in the turn order.
 - Allow unequal teams. At least one playing member per team is required to start a game, so 1v1 is fully supported.
@@ -130,6 +131,7 @@ Compute consistent game and room totals from the score ledger (or maintain total
 - Lobby: two teams, neutral host, invite link/QR, admin actions, cumulative scores.
 - Room navigation uses Lobby / Wyniki tabs (Gra / Wyniki during an active game), with keyboard navigation and linked tab panels. Results replace the activity view rather than being appended beneath it. Preserve the setup draft and wheel result when switching tabs. Rare administrator-only room settings live under a discreet gear button beside the tabs, separate from the next-game picker. Keep the end-room action inside this menu with its existing confirmation, including during an active game; do not show it as a separate footer action. Close settings on outside click, Escape or tab change; clear the password draft when closing. Routine game-state broadcasts must not close an open settings menu.
 - Game setup and initial card generation state.
+- Setup puts secondary Anuluj beside primary Dalej in the footer, with Wstecz below on later steps. The final primary action explicitly generates cards; remove the separate header cancel button.
 - Running game: active-player secret view; other-player guessing/score/timer view; administrator controls.
 - Turn review: per-card outcomes, corrections, confirm.
 - Game summary: Yellow and Red scores, winner or draw, round/turn breakdown and cumulative room score. Admin can return to lobby/new game.
