@@ -5,6 +5,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HoldButton } from './hold-button';
 
 type Team = 'yellow' | 'red';
+type RoomTab = 'main' | 'players' | 'results';
 type GameId = 'taboo' | 'letter' | 'spy' | 'revolver';
 type GameChoice = GameId | 'random';
 interface GameOption { id:GameId; name:string; available:boolean }
@@ -14,7 +15,7 @@ interface Attempt { card:Card; outcome:string; points:number; team:Team; correct
 interface Slot { id:string; player:string; playerName:string; team:Team; round:number }
 interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; adminRevealed:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
 interface Config { game_type?:'taboo'|'letter'; allowed_letter?:string; rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
-interface Summary { id:string; config:Config; scores:Record<Team,number>; turns:Turn[] }
+interface Summary { id:string; config:Config; scores:Record<Team,number>; turns:Turn[]; endedEarly?:boolean }
 interface Game { id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
 interface Room { id:string; me:string; admin:string; players:Player[]; scores:Record<Team,number>; games:Summary[]; game:Game|null; serverTime:number }
 interface Session { roomId:string; token:string }
@@ -36,6 +37,12 @@ class App implements OnInit, OnDestroy {
   remaining=computed(()=>{const t=this.game()?.turn; return Math.max(0,Math.ceil(t?.deadline!=null?t.deadline-this.now()-this.offset:t?.remaining??0));});
   progress=computed(()=>{const g=this.game(),t=g?.turn;if(!g||!t)return 0;const left=t.deadline!=null?t.deadline-this.now()-this.offset:t.remaining;return Math.min(1,Math.max(0,left/(g.config.duration||1)));});
   active=computed(()=>this.game()?.turn?.player===this.room()?.me);
+  myTurn=computed(()=>{
+    const g=this.game(),me=this.room()?.me;
+    if(!g||!me)return false;
+    if(['READY','BETWEEN_TURNS'].includes(g.state))return g.next?.player===me;
+    return ['TURN_ACTIVE','TURN_PAUSED'].includes(g.state)&&g.turn?.player===me;
+  });
   teams:Team[]=['yellow','red'];
   categories=['General','Animals','Food','Travel','Movies','Sports','Science','Music','Everyday life'];
   difficulties=['Easy','Medium','Hard','Mixed'];
@@ -45,7 +52,7 @@ class App implements OnInit, OnDestroy {
   page:'landing'|'create'|'join'=this.joinId?'join':'landing';
   nickname=''; password=''; team:Team|'neutral'='yellow';
   newPassword=''; showSetup=false; showOrder=false;
-  roomTab:'main'|'results'='main';
+  roomTab:RoomTab='main';
   roomSettingsOpen=false;
   shareOpen=false;
   shareQrError=false;
@@ -136,10 +143,11 @@ class App implements OnInit, OnDestroy {
     if(contextKey!==g.id+':'+g.next?.id+':'+g.next?.player)return;
     this.send('start',{turnId:g.next?.id});
   }
-  selectRoomTab(tab:'main'|'results'){this.roomTab=tab;this.closeRoomSettings();this.closeShare();}
+  selectRoomTab(tab:RoomTab){this.roomTab=tab;this.closeRoomSettings();this.closeShare();}
   onRoomTabKey(event:KeyboardEvent){
-    let tab:'main'|'results';
-    if(event.key==='ArrowRight'||event.key==='ArrowLeft')tab=this.roomTab==='main'?'results':'main';
+    const tabs:RoomTab[]=['main','players','results'];
+    let tab:RoomTab;
+    if(event.key==='ArrowRight'||event.key==='ArrowLeft')tab=tabs[(tabs.indexOf(this.roomTab)+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
     else if(event.key==='Home')tab='main';
     else if(event.key==='End')tab='results';
     else return;
@@ -197,6 +205,9 @@ class App implements OnInit, OnDestroy {
   configValid(){return this.turnConfigValid()&&this.categoryValid()&&this.letterValid();}
   normalizedLetter(){return (this.config.allowed_letter??'').trim().normalize('NFC').toUpperCase();}
   letterValid(){return this.config.game_type!=='letter'||/^[A-ZĄĆĘŁŃÓŚŹŻ]$/.test(this.normalizedLetter());}
+  categoryLabel(value:string){return ({General:'Ogólne',Animals:'Zwierzęta',Food:'Jedzenie',Travel:'Podróże',Movies:'Filmy',Sports:'Sport',Science:'Nauka',Music:'Muzyka','Everyday life':'Życie codzienne'} as Record<string,string>)[value]??value;}
+  difficultyLabel(value:string){return ({Easy:'Łatwy',Medium:'Średni',Hard:'Trudny',Mixed:'Mieszany'} as Record<string,string>)[value]??value;}
+  outcomeLabel(value:string){return ({correct:'Zgadnięte',skip:'Pominięte',violation:'Naruszenie',unresolved:'Nierozstrzygnięte',corrected:'Skorygowane'} as Record<string,string>)[value]??'Nieznany wynik';}
   gameName(config:Config){return config.game_type==='letter'?'Gra na P':'Taboo';}
   moves(p:Player):(Team|'neutral')[]{return (['yellow','red','neutral'] as const).filter(t=>t!==p.team&&(t!=='neutral'||p.id===this.room()?.admin));}
   name(id:string){return this.room()?.players.find(p=>p.id===id)?.nickname??'Gracz';}
@@ -218,6 +229,12 @@ class App implements OnInit, OnDestroy {
   correct(a:Attempt,points:number,team:Team){this.send('correct',{turnId:this.game()?.turn?.id,cardId:a.card.id,points,team});}
   winner(s:Record<Team,number>){return s.yellow===s.red?'Remis':this.label(s.yellow>s.red?'yellow':'red')+' wygrywają';}
   preview(){if(this.game()?.preview||confirm("Podgląd zdradzi hasła przed rozpoczęciem gry. Kontynuować?"))this.send("preview");}
+  finishGame(){
+    const g=this.game();
+    if(!this.admin()||!this.connected()||!g||!g.next||!['READY','BETWEEN_TURNS'].includes(g.state))return;
+    const message=`Zakończyć grę i wrócić do lobby?\n\n${this.gameName(g.config)}\nŻółci: ${g.scores.yellow} · Czerwoni: ${g.scores.red}\n${this.winner(g.scores)}\nRozegrane tury: ${g.index} z ${g.plan.length}\n\nZapiszemy podsumowanie w Wynikach. Dotychczasowe punkty pozostaną w wyniku pokoju. Pozostałe tury nie zostaną rozegrane.`;
+    if(confirm(message))this.send('finishGame',{gameId:g.id,turnId:g.next.id});
+  }
   close(){if(confirm('Zakończyć pokój? Wszystkie dane zostaną bezpowrotnie usunięte.'))this.send('close');}
   remove(p:Player){if(confirm('Usunąć '+p.nickname+'?'))this.send('remove',{player:p.id});}
   transfer(p:Player){if(confirm('Przekazać rolę administratora: '+p.nickname+'?'))this.send('transfer',{player:p.id});}

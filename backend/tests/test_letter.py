@@ -40,10 +40,11 @@ def test_letter_cards_have_only_targets_and_share_room_exclusions():
 
 
 @pytest.mark.parametrize("letter", ["P", "Ł"])
-def test_letter_generation_uses_letter_and_excludes_prior_game_targets(letter):
+def test_letter_generation_does_not_restrict_target_initials_and_excludes_prior_game_targets(letter):
     class Provider:
         async def generate(self, prompt):
-            assert f"Allowed description letter: {letter}" in prompt
+            assert "There is NO required starting letter for targets" in prompt
+            assert "Allowed description letter" not in prompt
             assert "kot" in prompt
             return [{"word": "kot"}, {"word": "Pies"}, {"word": "Łódź"}]
 
@@ -54,6 +55,29 @@ def test_letter_generation_uses_letter_and_excludes_prior_game_targets(letter):
     config = dict(CONFIG, game_type="letter", allowed_letter=letter)
     cards = asyncio.run(generate_batch(Provider(), config, ["kot"], 2, 1))
     assert [c["word"] for c in cards] == ["Pies", "Łódź"]
+
+
+def test_changing_description_letter_does_not_change_generation_prompt():
+    class Provider:
+        prompts = []
+
+        async def generate(self, prompt):
+            self.prompts.append(prompt)
+            return [{"word": "kot"}]
+
+        async def review(self, cards, config):
+            return [{"index": 0, "accepted": True, "reason": "ok"}]
+
+    provider = Provider()
+    for letter in ("P", "Ł"):
+        asyncio.run(generate_batch(provider, dict(CONFIG, game_type="letter", allowed_letter=letter), [], 1, 1))
+    assert provider.prompts[0] == provider.prompts[1]
+
+
+def test_new_letter_policy_replaces_old_queue_policy_without_invalidating_taboo():
+    assert e.card_policy({"game_type": "letter"}) != 2
+    assert e.card_policy({"game_type": "taboo"}) == 2
+    assert e.card_policy({}) == 2
 
 
 def test_letter_provider_uses_word_only_schema_and_language_only_review():

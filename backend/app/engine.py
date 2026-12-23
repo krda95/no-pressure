@@ -9,6 +9,11 @@ from collections import Counter
 
 TEAMS = ("yellow", "red")
 CARD_POLICY = 2
+LETTER_CARD_POLICY = 3
+
+
+def card_policy(config):
+    return LETTER_CARD_POLICY if config.get("game_type") == "letter" else CARD_POLICY
 
 
 class RuleError(ValueError):
@@ -63,7 +68,7 @@ def plan(players, rounds):
 
 
 def new_game(room, config):
-    return {"id": uid(), "config": config, "card_policy": CARD_POLICY, "state": "GENERATING", "error": None, "refilling": True,
+    return {"id": uid(), "config": config, "card_policy": card_policy(config), "state": "GENERATING", "error": None, "refilling": True,
             "queue": [], "plan": plan(room["players"], config["rounds"]), "index": 0,
             "turns": [], "turn": None, "preview": False}
 
@@ -185,6 +190,13 @@ def confirm(game):
     game["state"] = "GAME_FINISHED" if game["index"] == len(game["plan"]) else "BETWEEN_TURNS"
 
 
+def finish_game(game, game_id, next_turn_id):
+    require(game["id"] == game_id, "Stale game")
+    require(game["state"] in ("READY", "BETWEEN_TURNS"), "Grę można zakończyć tylko między turami")
+    require(game["plan"][game["index"]]["id"] == next_turn_id, "Stale turn")
+    game.update(state="GAME_FINISHED", ended_early=True, refilling=False, error=None, preview=False)
+
+
 def skip_unavailable(room, game):
     require(game["state"] in ("READY", "BETWEEN_TURNS", "TURN_PAUSED"), "Cannot skip now")
     planned = game["plan"][game["index"]]
@@ -231,6 +243,7 @@ def public_turn(turn, reveal=False, review=False, now=None):
 
 def summary(game):
     return {"id": game["id"], "config": game["config"], "scores": scores(game["turns"]),
+            "endedEarly": game.get("ended_early", False),
             "turns": [public_turn(t, review=True) for t in game["turns"]]}
 
 

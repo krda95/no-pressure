@@ -77,3 +77,84 @@ def test_reveal_indicator_does_not_expose_cards_and_resets_on_next_card(room):
     command(room, "host", {"action": "reveal", "turnId": t["id"], "cardId": t["card"]["id"]})
     command(room, "host", {"action": "pause"})
     assert not e.snapshot(room, t["player"])["game"]["turn"]["adminRevealed"]
+
+
+@pytest.mark.parametrize("game_type", ["taboo", "letter"])
+def test_finish_between_turns_preserves_summary_and_returns_everyone_to_lobby(room, game_type, monkeypatch):
+    from app import main
+
+    class Refill:
+        cancelled = False
+
+        def done(self):
+            return False
+
+        def cancel(self):
+            self.cancelled = True
+
+    refill = Refill()
+    monkeypatch.setitem(main.tasks, room["id"], refill)
+    room["generated"] = ["kot"]
+    room["players"].append(dict(id="waiting", nickname="waiting", team="red", waiting=True, connected=True))
+    g = room["game"]
+    g["config"]["game_type"] = game_type
+    if game_type == "letter":
+        for card in g["queue"]:
+            card.pop("forbidden_words")
+    e.start_turn(g, 100)
+    t = g["turn"]
+    e.resolve(g, t["player"], t["id"], t["card"]["id"], "correct", None, 101)
+    e.end_turn(g)
+    e.confirm(g)
+    before = e.total_scores(room)
+    message = {"action": "finishGame", "gameId": g["id"], "turnId": g["plan"][g["index"]]["id"]}
+    command(room, "host", message)
+    assert room["game"] is None
+    assert room["games"] == [g]
+    assert refill.cancelled
+    assert room["id"] not in main.tasks
+    assert all(not p["waiting"] for p in room["players"])
+    assert room["generated"] == ["kot"]
+    assert e.total_scores(room) == before
+    assert before[t["team"]] == 1
+    summary = e.snapshot(room, "waiting")["games"][0]
+    assert summary["endedEarly"]
+    assert len(summary["turns"]) == 1
+    assert summary["scores"] == before
+    with pytest.raises(e.RuleError):
+        command(room, "host", message)
+    assert len(room["games"]) == 1
+    assert e.total_scores(room) == before
+
+
+def test_finish_before_first_turn_saves_zero_score_summary(room):
+    g = room["game"]
+    command(room, "host", {"action": "finishGame", "gameId": g["id"], "turnId": g["plan"][0]["id"]})
+    assert room["game"] is None
+    summary = e.summary(room["games"][0])
+    assert summary["endedEarly"] and summary["turns"] == []
+    assert summary["scores"] == {"red": 0, "yellow": 0}
+
+
+@pytest.mark.parametrize("state", ["TURN_ACTIVE", "TURN_PAUSED", "TURN_REVIEW", "GENERATING", "GAME_FINISHED"])
+def test_finish_game_rejects_states_with_unreviewed_or_unavailable_turns(room, state):
+    g = room["game"]
+    g["state"] = state
+    with pytest.raises(e.RuleError, match="między turami"):
+        command(room, "host", {"action": "finishGame", "gameId": g["id"], "turnId": g["plan"][0]["id"]})
+    assert room["game"] is g and room["games"] == []
+    assert g["state"] == state
+
+
+@pytest.mark.parametrize("invalid", ["player", "game", "turn"])
+def test_finish_game_rejects_unauthorized_and_stale_requests(room, invalid):
+    g = room["game"]
+    message = {"action": "finishGame", "gameId": g["id"], "turnId": g["plan"][0]["id"]}
+    if invalid == "game":
+        message["gameId"] = "old-game"
+    if invalid == "turn":
+        message["turnId"] = "old-turn"
+    with pytest.raises(e.RuleError):
+        command(room, "red" if invalid == "player" else "host", message)
+    assert room["game"] is g and room["games"] == []
+    assert g["state"] == "READY"

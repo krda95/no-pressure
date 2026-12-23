@@ -152,7 +152,7 @@ async def generate_batch(provider, config, excluded, count, retries):
         template = "letter.txt" if game_type == "letter" else "forbidden_words.txt"
         prompt = (CONFIG / template).read_text().format(
             count=requested, language=config["language"], category=json.dumps(config["category"]),
-            difficulty=config["difficulty"], allowed_letter=config.get("allowed_letter", "P"),
+            difficulty=config["difficulty"],
             excluded=json.dumps(sorted(reserved | rejected_targets), ensure_ascii=False))
         try:
             raw = await provider.generate(prompt)

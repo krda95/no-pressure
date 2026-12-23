@@ -317,8 +317,11 @@ def command(room, pid, msg):
             e.confirm(g)
         elif action == "reorder":
             e.reorder(room, g, msg.get("players"))
-        elif action == "lobby":
-            e.require(g["state"] == "GAME_FINISHED", "Game not finished")
+        elif action in ("lobby", "finishGame"):
+            if action == "finishGame":
+                e.finish_game(g, msg.get("gameId"), msg.get("turnId"))
+            else:
+                e.require(g["state"] == "GAME_FINISHED", "Game not finished")
             task = tasks.pop(room["id"], None)
             if task and not task.done():
                 task.cancel()
@@ -359,10 +362,10 @@ async def websocket(ws: WebSocket, rid: str):
             if g and g["state"] == "TURN_ACTIVE" and not {g["turn"]["player"], room["admin"]}.issubset(live):
                 e.pause(g, time.time())
             known.add(rid)
-            # Old unused cards have not passed the new language review.
-            # Keep the active card, attempts and scores intact on reconnect.
-            if g and g["state"] != "GAME_FINISHED" and g.get("card_policy") != e.CARD_POLICY:
-                g.update(queue=[], card_policy=e.CARD_POLICY, error=None, refilling=True)
+            # Replace unused cards from older generation policies, preserving
+            # the active card, attempts and scores on reconnect.
+            if g and g["state"] != "GAME_FINISHED" and g.get("card_policy") != e.card_policy(g["config"]):
+                g.update(queue=[], card_policy=e.card_policy(g["config"]), error=None, refilling=True)
                 if g["state"] == "READY":
                     g["state"] = "GENERATING"
             launch(room)
