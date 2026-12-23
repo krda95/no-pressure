@@ -2,13 +2,14 @@ import asyncio
 import os
 import random
 import time
+import unicodedata
 from collections import defaultdict
 from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
-from pydantic import BaseModel, Field, HttpUrl, ValidationError
+from pydantic import BaseModel, Field, HttpUrl, ValidationError, field_validator
 import qrcode
 from qrcode.image.svg import SvgPathFillImage
 from redis.asyncio import Redis
@@ -36,12 +37,22 @@ class ParticipantInput(BaseModel):
 
 
 class Config(BaseModel):
+    game_type: Literal["taboo", "letter"] = "taboo"
+    allowed_letter: str = "P"
     rounds: int = Field(ge=1, le=int(os.getenv("MAX_ROUNDS", "20")))
     duration: int = Field(ge=5, le=int(os.getenv("MAX_TURN_SECONDS", "300")))
     category: str = Field(min_length=1, max_length=100)
     difficulty: Literal["Easy", "Medium", "Hard", "Mixed"]
     language: Literal["pl", "en"]
     mode: Literal["team", "all"]
+
+    @field_validator("allowed_letter")
+    @classmethod
+    def validate_letter(cls, value):
+        value = unicodedata.normalize("NFC", value.strip()).upper()
+        if len(value) != 1 or value not in "ABCDEFGHIJKLMNOPQRSTUVWXYZĄĆĘŁŃÓŚŹŻ":
+            raise ValueError("Choose one letter")
+        return value
 
 
 def nickname(value):
@@ -86,7 +97,7 @@ async def persist(room, activity=False):
 
 async def generation(rid, gid, config, excluded, count):
     try:
-        cards = await generate_batch(OpenAIProvider(), config, excluded, count, RETRIES)
+        cards = await generate_batch(OpenAIProvider(config.get("game_type", "taboo")), config, excluded, count, RETRIES)
         error = None
     except IncompleteBatch as exc:
         cards = exc.cards

@@ -9,11 +9,11 @@ type GameId = 'taboo' | 'letter' | 'spy' | 'revolver';
 type GameChoice = GameId | 'random';
 interface GameOption { id:GameId; name:string; available:boolean }
 interface Player { id:string; nickname:string; team:Team|'neutral'; connected:boolean; waiting:boolean }
-interface Card { id:string; word:string; forbidden_words:string[] }
+interface Card { id:string; word:string; forbidden_words?:string[] }
 interface Attempt { card:Card; outcome:string; points:number; team:Team; corrections:unknown[] }
 interface Slot { id:string; player:string; playerName:string; team:Team; round:number }
 interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; adminRevealed:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
-interface Config { rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
+interface Config { game_type?:'taboo'|'letter'; allowed_letter?:string; rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
 interface Summary { id:string; config:Config; scores:Record<Team,number>; turns:Turn[] }
 interface Game { id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
 interface Room { id:string; me:string; admin:string; players:Player[]; scores:Record<Team,number>; games:Summary[]; game:Game|null; serverTime:number }
@@ -39,7 +39,7 @@ class App implements OnInit, OnDestroy {
   teams:Team[]=['yellow','red'];
   categories=['General','Animals','Food','Travel','Movies','Sports','Science','Music','Everyday life'];
   difficulties=['Easy','Medium','Hard','Mixed'];
-  config:Config={rounds:5,duration:60,category:'General',difficulty:'Medium',language:'pl',mode:'team'};
+  config:Config={game_type:'taboo',allowed_letter:'P',rounds:5,duration:60,category:'General',difficulty:'Medium',language:'pl',mode:'team'};
   category='General'; customCategory='';
   joinId=new URLSearchParams(location.search).get('room')??'';
   page:'landing'|'create'|'join'=this.joinId?'join':'landing';
@@ -56,7 +56,7 @@ class App implements OnInit, OnDestroy {
   qrError=false;
   readonly games:GameOption[]=[
     {id:'taboo',name:'Taboo',available:true},
-    {id:'letter',name:'Gra na P',available:false},
+    {id:'letter',name:'Gra na P',available:true},
     {id:'spy',name:'Szpieg',available:false},
     {id:'revolver',name:'Rewolwer',available:false}
   ];
@@ -161,11 +161,12 @@ class App implements OnInit, OnDestroy {
     if(this.shareOpen&&(!(event.target instanceof Element)||!event.target.closest('.room-share')))this.closeShare();
   }
   setup(){
-    if(!this.chosenGame()?.available||this.spinning())return;
+    if(!this.chosenGame()?.available||this.spinning()||!this.configValid())return;
+    this.config.allowed_letter=this.config.game_type==='letter'?this.normalizedLetter():'P';
     this.send('setup',{config:{...this.config,category:this.category==='custom'?this.customCategory.trim():this.category}});
     this.showSetup=false;
   }
-  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.config.game_type=this.chosenGame()!.id as 'taboo'|'letter';this.config.allowed_letter??='P';this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
   chosenGame(){return this.selectedGame==='random'?this.drawnGame():this.games.find(g=>g.id===this.selectedGame)??null;}
   changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);this.landedSector.set(null);}
   private makeWheelSector(index:number){
@@ -187,11 +188,16 @@ class App implements OnInit, OnDestroy {
   }
   go(d:number){this.stepDir=d>0?'fwd':'back';this.step=Math.min(2,Math.max(0,this.step+d));}
   stepValid(){
-    const c=this.config,int=(v:unknown,lo:number,hi:number)=>Number.isInteger(v)&&(v as number)>=lo&&(v as number)<=hi;
-    if(this.step===0)return int(c.rounds,1,20)&&int(c.duration,5,300);
-    if(this.step===1)return this.category!=='custom'||!!this.customCategory.trim();
+    if(this.step===0)return this.turnConfigValid()&&this.letterValid();
+    if(this.step===1)return this.categoryValid();
     return true;
   }
+  turnConfigValid(){const c=this.config;return Number.isInteger(c.rounds)&&c.rounds>=1&&c.rounds<=20&&Number.isInteger(c.duration)&&c.duration>=5&&c.duration<=300;}
+  categoryValid(){return this.category!=='custom'||!!this.customCategory.trim();}
+  configValid(){return this.turnConfigValid()&&this.categoryValid()&&this.letterValid();}
+  normalizedLetter(){return (this.config.allowed_letter??'').trim().normalize('NFC').toUpperCase();}
+  letterValid(){return this.config.game_type!=='letter'||/^[A-ZĄĆĘŁŃÓŚŹŻ]$/.test(this.normalizedLetter());}
+  gameName(config:Config){return config.game_type==='letter'?'Gra na P':'Taboo';}
   moves(p:Player):(Team|'neutral')[]{return (['yellow','red','neutral'] as const).filter(t=>t!==p.team&&(t!=='neutral'||p.id===this.room()?.admin));}
   name(id:string){return this.room()?.players.find(p=>p.id===id)?.nickname??'Gracz';}
   label(team:string){return team==='yellow'?'Żółci':team==='red'?'Czerwoni':'Prowadzący';}

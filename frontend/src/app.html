@@ -53,11 +53,16 @@
   @if(!game()){
     @if(admin()&&showSetup){
     <section class="panel wizard" aria-labelledby="wizard-title">
-      <div class="wizard-head"><div><span class="eyebrow">Nowa gra · Taboo</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div></div>
+      <div class="wizard-head"><div><span class="eyebrow">Nowa gra · {{gameName(config)}}</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div></div>
       <div class="steps" role="progressbar" aria-valuemin="1" aria-valuemax="3" [attr.aria-valuenow]="step+1" [attr.aria-valuetext]="'Krok '+(step+1)+' z 3'">@for(i of [0,1,2];track i){<span [class.done]="i<=step"></span>}</div>
       @for(s of [step];track s){<div class="step" [class]="'step-'+stepDir">
         @if(step===0){
-          <p>Opisuj hasło bez używania trzech zakazanych słów.</p>
+          @if(config.game_type==='letter'){
+            <p>Opisuj hasło wyłącznie słowami zaczynającymi się na wybraną literę. Zgadujący mogą odpowiadać bez ograniczeń.</p>
+            <p class="small">Nie używaj hasła, jego odmian ani oczywistych pochodnych. Bez gestów i odgłosów. Naruszenia oceniacie sami.</p>
+            <label>Litera opisu<input [(ngModel)]="config.allowed_letter" (blur)="config.allowed_letter=normalizedLetter()" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="letter-help"></label>
+            <p id="letter-help" class="small">Wpisz jedną literę, np. P. Obowiązuje przez całą grę; Ł i L to różne litery.</p>
+          }@else{<p>Opisuj hasło bez używania trzech zakazanych słów.</p>}
           <div class="field-grid"><label>Rundy<input type="number" min="1" max="20" inputmode="numeric" [(ngModel)]="config.rounds"></label><label>Czas tury (s)<input type="number" min="5" max="300" inputmode="numeric" [(ngModel)]="config.duration"></label></div>
           <div class="field"><span class="field-label">Kto zgaduje?</span><div class="choices">
             <button type="button" class="choice" [class.selected]="config.mode==='team'" [attr.aria-pressed]="config.mode==='team'" (click)="config.mode='team'"><b>Tylko drużyna</b><small>Zgaduje drużyna osoby opisującej.</small></button>
@@ -70,6 +75,7 @@
           <div class="field"><span class="field-label">Język haseł</span><div class="segmented"><button type="button" [class.selected]="config.language==='pl'" [attr.aria-pressed]="config.language==='pl'" (click)="config.language='pl'">Polski</button><button type="button" [class.selected]="config.language==='en'" [attr.aria-pressed]="config.language==='en'" (click)="config.language='en'">English</button></div></div>
         } @else {
           <dl class="summary">
+            <div><dt>Gra</dt><dd>{{gameName(config)}}</dd></div>@if(config.game_type==='letter'){<div><dt>Litera opisu</dt><dd>{{normalizedLetter()}}</dd></div>}
             <div><dt>Rundy</dt><dd>{{config.rounds}}</dd></div><div><dt>Czas tury</dt><dd>{{config.duration}} s</dd></div>
             <div><dt>Kto zgaduje</dt><dd>{{config.mode==='all'?'Wszyscy':'Tylko drużyna'}}</dd></div><div><dt>Kategoria</dt><dd>{{category==='custom'?customCategory:category}}</dd></div>
             <div><dt>Trudność</dt><dd>{{config.difficulty}}</dd></div><div><dt>Język</dt><dd>{{config.language==='pl'?'Polski':'English'}}</dd></div>
@@ -77,7 +83,7 @@
           <p class="small">AI wygeneruje karty po zatwierdzeniu. Może to potrwać kilka sekund.</p>
         }
       </div>}
-      <div class="wizard-nav"><button class="secondary" type="button" (click)="showSetup=false">Anuluj</button>@if(step<2){<button class="primary" type="button" [disabled]="!stepValid()" (click)="go(1)">Dalej</button>}@else{<button class="primary" type="button" (click)="setup()">Wygeneruj karty AI</button>}@if(step>0){<button class="bare wizard-back" type="button" (click)="go(-1)">← Wstecz</button>}</div>
+      <div class="wizard-nav"><button class="secondary" type="button" (click)="showSetup=false">Anuluj</button>@if(step<2){<button class="primary" type="button" [disabled]="!stepValid()" (click)="go(1)">Dalej</button>}@else{<button class="primary" type="button" [disabled]="!configValid()" (click)="setup()">Wygeneruj karty AI</button>}@if(step>0){<button class="bare wizard-back" type="button" (click)="go(-1)">← Wstecz</button>}</div>
     </section>
     } @else {
     <section class="panel" aria-label="Lobby pokoju">
@@ -113,7 +119,7 @@
           }
           @if(chosenGame();as choice){
             @if(choice.available){<button class="primary" [disabled]="spinning()" (click)="openSetup()">Zagraj w {{choice.name}}</button>}
-            @else{<div class="game-soon" role="status"><b>{{choice.name}} — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo lub losuj ponownie.</p></div>}
+            @else{<div class="game-soon" role="status"><b>{{choice.name}} — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo, Grę na P lub losuj ponownie.</p></div>}
           }
         </div>
       }@else{<p class="muted">Czekamy, aż administrator rozpocznie grę.</p>}
@@ -121,7 +127,8 @@
     }
   } @else if(game();as g){
     <section class="panel game">
-      <div class="section-head"><h2>Taboo</h2><span class="muted">Runda {{g.next?.round??g.config.rounds}} / {{g.config.rounds}}</span></div>
+      <div class="section-head"><h2>{{gameName(g.config)}}</h2><span class="muted">Runda {{g.next?.round??g.config.rounds}} / {{g.config.rounds}}</span></div>
+      @if(g.config.game_type==='letter'){<p class="small">Opisuj wyłącznie słowami na <b>{{g.config.allowed_letter}}</b>. Zgadujący odpowiadają bez ograniczeń.</p>}
       <div class="game-scores">Wynik gry: <b>Żółci {{g.scores.yellow}}</b> · <b>Czerwoni {{g.scores.red}}</b></div>
       <p class="small muted">Suma punktów za hasła: zgadnięte +1, pominięcie lub naruszenie −1. @if(g.turn){Bieżąca tura jest wliczona; wynik można poprawić przed zatwierdzeniem.}</p>
       @if(g.refilling&&g.state!=='GENERATING'){<p class="small muted" role="status">Uzupełniamy karty w tle. W zapasie: {{g.cardsRemaining}}.</p>}
@@ -134,13 +141,13 @@
           @else{<p class="muted">Czekamy, aż gracz lub administrator rozpocznie turę.</p>}
           @if(admin()){<button class="bare" (click)="send('skipPlayer')">Pomiń niedostępnego gracza</button>@if(g.state==='READY'){<button class="bare" (click)="preview()">{{g.preview?'Ukryj':'Podejrzyj'}} karty</button>}}
         </div>
-        @if(g.preview){<div class="preview">@for(c of g.preview;track c.id){<div><b>{{c.word}}</b><p>{{c.forbidden_words.join(' · ')}}</p></div>}</div>}
+        @if(g.preview){<div class="preview">@for(c of g.preview;track c.id){<div><b>{{c.word}}</b>@if(c.forbidden_words;as forbidden){<p>{{forbidden.join(' · ')}}</p>}</div>}</div>}
       } @else if(g.state==='TURN_ACTIVE'||g.state==='TURN_PAUSED'){
         <div class="turn-head"><span class="team-chip" [class]="g.turn?.team">{{label(g.turn?.team??'')}}</span><strong>{{name(g.turn?.player??'')}}</strong></div>
         <div class="timer-ring" [class.urgent]="remaining()<=10" [class.paused]="g.state==='TURN_PAUSED'" role="timer" [attr.aria-label]="remaining()+' sekund'"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring-edge" cx="50" cy="50" r="48"/><circle class="ring-track" cx="50" cy="50" r="41"/><circle class="ring-fill" cx="50" cy="50" r="41" pathLength="100" [style.stroke-dashoffset]="100-progress()*100"/></svg><div class="timer">{{remaining()}}<small>sek.</small></div></div>
         @if(g.state==='TURN_PAUSED'){<div class="secret placeholder"><h2>{{g.turn?.waiting?'Czekamy na karty':'Pauza'}}</h2><p>Timer zatrzymany. Karta jest ukryta.</p></div>}
         @else if(g.turn?.card;as c){
-          @for(k of [c.id];track k){<div class="secret card-in" [class]="pending()?.cardId===c.id?'leave-'+pending()?.outcome:''"><div class="secret-heading"><span>HASŁO</span>@if(active()&&g.turn.adminRevealed){<div class="card-peek" role="status" title="Administrator podgląda kartę"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span class="sr-only">Administrator podgląda kartę</span></div>}</div><h1>{{c.word}}</h1><hr><span>ZAKAZANE SŁOWA</span>@for(w of c.forbidden_words;track $index){<div class="forbidden">{{w}}</div>}</div>}
+          @for(k of [c.id];track k){<div class="secret card-in" [class]="pending()?.cardId===c.id?'leave-'+pending()?.outcome:''"><div class="secret-heading"><span>HASŁO</span>@if(active()&&g.turn.adminRevealed){<div class="card-peek" role="status" title="Administrator podgląda kartę"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span class="sr-only">Administrator podgląda kartę</span></div>}</div><h1>{{c.word}}</h1><hr>@if(g.config.game_type==='letter'){<span>OPISUJ SŁOWAMI NA</span><div class="forbidden">{{g.config.allowed_letter}}</div>}@else{<span>ZAKAZANE SŁOWA</span>@for(w of c.forbidden_words;track $index){<div class="forbidden">{{w}}</div>}}</div>}
         }@else{<div class="secret placeholder"><h2>Odgaduj hasło!</h2><p>Hasło widzi tylko osoba opisująca.</p>@if(admin()){<button class="secondary" (click)="send('reveal',{turnId:g.turn?.id,cardId:g.turn?.cardId})">Podejrzyj kartę</button>}</div>}
           @if(g.state==='TURN_ACTIVE'&&g.turn?.cardId&&(active()||admin())){
             <div class="turn-actions">@if(g.config.mode==='all'){<div class="field-grid"><button class="action yellow" [disabled]="!!pending()" (click)="resolve('correct','yellow')">Żółci +1</button><button class="action red" [disabled]="!!pending()" (click)="resolve('correct','red')">Czerwoni +1</button></div>}@else{<button class="correct" [disabled]="!!pending()" (click)="resolve('correct')">✓ Zgadnięte +1</button>}
@@ -150,7 +157,7 @@
       } @else if(g.state==='TURN_REVIEW'){
         <h1>Podsumowanie tury</h1><p>{{name(g.turn?.player??'')}} · {{label(g.turn?.team??'')}}</p>
         <p>Punkty tej tury: <b>Żółci {{g.turn?.scores?.yellow??0}}</b> · <b>Czerwoni {{g.turn?.scores?.red??0}}</b></p>
-        @for(a of g.turn?.attempts??[];track a.card.id){<div class="attempt"><div><strong>{{a.card.word}}</strong><small>{{a.outcome}} · {{a.card.forbidden_words.join(', ')}}</small></div>@if(admin()){<div class="field-grid"><select aria-label="Punkty" [ngModel]="a.points" (ngModelChange)="correct(a,+$event,a.team)"><option [ngValue]="1">+1</option><option [ngValue]="0">0</option><option [ngValue]="-1">−1</option></select><select aria-label="Drużyna" [ngModel]="a.team" (ngModelChange)="correct(a,a.points,$event)"><option value="yellow">Żółci</option><option value="red">Czerwoni</option></select></div>}@else{<strong>{{a.points>0?'+':''}}{{a.points}} · {{label(a.team)}}</strong>}</div>}
+        @for(a of g.turn?.attempts??[];track a.card.id){<div class="attempt"><div><strong>{{a.card.word}}</strong><small>{{a.outcome}}@if(a.card.forbidden_words;as forbidden){ · {{forbidden.join(', ')}}}</small></div>@if(admin()){<div class="field-grid"><select aria-label="Punkty" [ngModel]="a.points" (ngModelChange)="correct(a,+$event,a.team)"><option [ngValue]="1">+1</option><option [ngValue]="0">0</option><option [ngValue]="-1">−1</option></select><select aria-label="Drużyna" [ngModel]="a.team" (ngModelChange)="correct(a,a.points,$event)"><option value="yellow">Żółci</option><option value="red">Czerwoni</option></select></div>}@else{<strong>{{a.points>0?'+':''}}{{a.points}} · {{label(a.team)}}</strong>}</div>}
         @empty{<p class="muted">Brak rozegranych kart.</p>}
         @if(admin()){<button class="primary" (click)="send('confirm',{turnId:g.turn?.id})">Zatwierdź i przejdź dalej</button>}@else{<p>Czekamy na zatwierdzenie administratora.</p>}
       } @else if(g.state==='GAME_FINISHED'){
@@ -163,7 +170,7 @@
     @if(r.players.length){<section class="panel"><h2>Gracze</h2><ng-container *ngTemplateOutlet="roster;context:{lobby:false}"/></section>}
   }
   </div>
-  <div id="room-results-panel" role="tabpanel" aria-labelledby="room-results-tab" [hidden]="roomTab!=='results'" tabindex="0"><section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{s.scores.yellow}} : {{s.scores.red}}</summary>@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{t.scores?.yellow??0}} : {{t.scores?.red??0}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small">{{a.card.word}} · {{a.points}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>
+  <div id="room-results-panel" role="tabpanel" aria-labelledby="room-results-tab" [hidden]="roomTab!=='results'" tabindex="0"><section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{gameName(s.config)}}@if(s.config.game_type==='letter'){ · litera {{s.config.allowed_letter}}} · {{s.scores.yellow}} : {{s.scores.red}}</summary>@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{t.scores?.yellow??0}} : {{t.scores?.red??0}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small">{{a.card.word}} · {{a.points}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>
   </div>
   @if(!admin()){<footer><button class="bare" (click)="send('leave')">Opuść pokój</button></footer>}
 }

@@ -1,6 +1,6 @@
-# No Pressure — Milestone A
+# No Pressure — Milestones A + B
 
-Mobile-first, two-team Forbidden Words party game. Angular 22, FastAPI, Redis, Docker Compose. Letter Game intentionally deferred until the first game is manually validated.
+Mobile-first, two-team party games: Taboo (Forbidden Words) and Gra na P (Letter Game). Angular 22, FastAPI, Redis, Docker Compose. Both games use the same turn lifecycle, scoring and room totals.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ The share icon beside the room number opens a compact popover with a copyable in
 
 Use the **Lobby / Wyniki** tabs to switch between room activity and completed-game results. During a game the first tab becomes **Gra**. Arrow keys, Home and End move between tabs. The administrator's rarely used room settings are tucked into the gear button beside the tabs; the password form and **Zakończ pokój** are grouped there, apart from the next-game setup. Settings remain accessible during a game; closing the room still requires confirmation. The menu closes on outside click or Escape.
 
-The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P · wkrótce**, **Szpieg · wkrótce**, **Rewolwer · wkrótce**, or **Losuj grę**. Random selection opens a wheel with twelve alternating red/yellow sectors, radial labels, a gold rim and hub, and a top pointer. Each game occupies three sectors, preserving equal chances; the selected sector stops under the pointer. Taboo opens the existing setup wizard; Gra na P, Szpieg and Rewolwer display their unavailable status and cannot start. They remain in the draw, so the administrator can choose Taboo or spin again. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen.
+The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P**, **Szpieg · wkrótce**, **Rewolwer · wkrótce**, or **Losuj grę**. Random selection opens a wheel with twelve alternating red/yellow sectors, radial labels, a gold rim and hub, and a top pointer. Each game occupies three sectors, preserving equal chances; the selected sector stops under the pointer. Taboo and Gra na P open the shared setup wizard. Szpieg and Rewolwer display their unavailable status and cannot start. They remain in the draw, so the administrator can choose an available game or spin again. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen.
 
 Cards pass structural checks and an independent AI language/quality review before use. Polish games require Polish targets and clues, allowing genuine proper names and established Polish movie titles. Generation requests surplus candidates and excludes rejected suggestions on subsequent bounded attempts. The language reviewer is probabilistic; occasional classification mistakes remain possible. This extra review uses an additional API call per candidate batch.
 
@@ -57,14 +57,24 @@ Manual acceptance still required:
 
 Single FastAPI process: per-room asyncio lock serializes mutations, Redis stores compact JSON with TTL, and a background server clock ends turns. Browser sessions are scoped to a tab and survive refresh via sessionStorage. Room state is ephemeral; Redis persistence is disabled. LAN-only HTTP deployment — do not expose it to the public internet. Backend access is proxied through the frontend origin. The OpenAI API key never reaches the frontend. UI is Polish; card language configurable Polish or English.
 
-Run both a clean Docker build and manual acceptance before calling Milestone A finished. Do not start Letter Game until these checks pass.
+For local frontend editing, install dependencies in `frontend` with `npm install`. Docker installs its own dependencies inside the build image; it does not create local `node_modules`. Without the local install, the editor reports missing Angular imports and consequent type errors even when the Docker build passes. Verify locally with `npx tsc --noEmit -p tsconfig.json` and `npm run build` from `frontend`.
+
+Manual acceptance with explicit scenarios for both games is deferred until after the Letter Game implementation, as agreed on 2026-12-23. Taboo was played informally on 2026-12-22; that does not complete the acceptance checklist.
 
 ## Verification status (development)
 
-- Twenty-eight pytest tests passed inside the backend container, including start permissions, stale/duplicate starts, next-turn starts, reveal privacy/reset, language-review enforcement, bounded retries, partial refills and live score sums.
+- Forty pytest cases passed inside the backend container after the Letter Game implementation, including letter validation, word-only cards, letter-aware generation, review schema, privacy/pause behavior and cumulative scores/corrections across both games, plus the existing Taboo checks.
 - Docker builds passed for the backend and production Angular frontend.
 - Hold-button component logic was checked at 1999/2000 ms, including one emission, captured turn context, early release, pointer exit, keyboard auto-repeat, disable/context changes, hidden-page cancellation and destruction cleanup. Native phone interaction still needs manual acceptance.
 - The QR SVG returned through the frontend proxy was decoded with macOS Vision and matched the LAN invite URL. A component-logic smoke check covered both wheel results, pointer alignment, preventing overlapping draws, coming-soon guards, cancellation and reduced motion. Browser visual verification was unavailable in the agent environment.
 - Compose configuration parsed successfully and the containers started. The options endpoint through the frontend proxy returned the detected LAN invite address.
 - Live API checks accepted Polish words/proper names and rejected untranslated titles, truncated names and English clues. A 30-card Polish Movies batch completed with 143 prior target exclusions (four bounded attempts, approximately 86 seconds); this is a single diagnostic run, not a latency or reliability guarantee.
 - Multiplayer from separate devices still requires manual verification.
+
+## Gra na P (Letter Game)
+
+Select **Gra na P** directly or draw it on the wheel. The shared wizard adds a description letter (default **P**, editable for the whole game). Accept one Latin or Polish letter, normalize lowercase to uppercase, and keep Polish diacritics distinct (Ł differs from L). Cards show only the target and a letter reminder; guesses have no letter restriction. Every word in the description, including conjunctions and prepositions, must begin with the chosen letter. Do not say the target, its inflections or obvious derivatives; gestures and imitated sounds are prohibited. Players judge violations manually using the existing controls.
+
+AI generation receives the chosen letter and asks for suitable single-word targets, which may themselves begin with any letter. The existing independent review checks language and target correctness only; it does not assess describability. There are no generated hints or forbidden words. Both games share room-level target exclusions, retries/refills, private views, pause/reconnect, review corrections and cumulative scores. Completed-game results include the game name and Letter Game letter. Existing room records without a game type are treated as Taboo.
+
+Manual acceptance remains pending: play with P and another letter, verify private/admin views, pause/reconnect and review, then play Taboo and Gra na P sequentially in one room and check cumulative scores and target exclusions.

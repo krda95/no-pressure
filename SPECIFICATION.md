@@ -1,13 +1,13 @@
 # No Pressure — MVP specification
 
-Status: agreed product scope and initial implementation plan, 2026-12-22.
+Status: agreed product scope and initial implementation plan, 2026-12-22. Letter Game refinement agreed 2026-12-23.
 Product name: No Pressure.
 
 ## 1. Product goal and delivery strategy
 
 Build a mobile-first multiplayer party-game web application for people on the same local network. Up to 20 participants join a room from their own browsers without creating accounts. One administrator coordinates a sequence of team-based mini-games. AI generates the word cards for every game.
 
-Deliver a complete, manually playable Forbidden Words (Taboo-style) experience, including scoring, summaries and room lifecycle, before implementing Letter Game. Keep infrastructure, abstractions, and automated tests deliberately minimal. The primary manual test setup is one laptop and one phone (two human players, one per team, with one also serving as administrator). No integration or automated end-to-end tests for MVP.
+Deliver a complete, manually playable Forbidden Words (Taboo-style) experience, including scoring, summaries and room lifecycle, then extend it with Letter Game. As agreed on 2026-12-23 after informal Taboo play, scenario-based manual acceptance of both games follows the Letter Game implementation. Keep infrastructure, abstractions, and automated tests deliberately minimal. The primary manual test setup is one laptop and one phone (two human players, one per team, with one also serving as administrator). No integration or automated end-to-end tests for MVP.
 
 ## 2. Technology and runtime
 
@@ -53,7 +53,7 @@ Before each game, administrator selects:
 - Guessing mode: Team only (default) or All players.
 - Letter Game only: allowed letter, default P.
 
-The lobby single-select game picker currently offers Taboo (Forbidden Words), Gra na P (Letter Game, coming soon), Szpieg (coming soon), Rewolwer (coming soon), and a random-choice option. Random choice shows an animated twelve-sector wheel with alternating yellow/red fields, radial game labels, a gold rim/hub and a fixed gold pointer at the top. Each game appears on three equal sectors, giving equal chances. Choose a sector uniformly and align its center with the pointer; announce the matching game. Respect reduced-motion preferences and prevent overlapping spins. Selecting or drawing any unavailable game shows a coming-soon message; it must not start Taboo under another name or begin AI generation. Only Taboo can proceed to setup until Letter Game is implemented. The picker/draw is local to the administrator's screen.
+The lobby single-select game picker currently offers Taboo (Forbidden Words), Gra na P (Letter Game), Szpieg (coming soon), Rewolwer (coming soon), and a random-choice option. Random choice shows an animated twelve-sector wheel with alternating yellow/red fields, radial game labels, a gold rim/hub and a fixed gold pointer at the top. Each game appears on three equal sectors, giving equal chances. Choose a sector uniformly and align its center with the pointer; announce the matching game. Respect reduced-motion preferences and prevent overlapping spins. Selecting or drawing any unavailable game shows a coming-soon message; it must not start Taboo under another name or begin AI generation. Taboo and Letter Game can proceed to setup; Szpieg and Rewolwer remain unavailable. The picker/draw is local to the administrator's screen.
 
 A round consists of exactly one turn per team. Teams alternate, beginning with a randomly selected team. Shuffle player order separately within each team, rotate through that order, and wrap around when exhausted. The administrator can change future turn order, preserving equal planned turns for each team. A neutral administrator is never selected.
 
@@ -93,6 +93,8 @@ The active player describes a single-word target without saying it or the three 
 
 ### Letter Game (second milestone)
 The active player describes a single-word target using only spoken words that begin with the configured letter (default P), without saying the target itself. Other eligible players guess verbally, with no restriction on their guesses. Mark violations manually. Share the game engine, turn lifecycle and scoring with Forbidden Words.
+
+Refinement (2026-12-23): the selected letter is fixed for the entire game. Accept one Latin or Polish letter, normalize it to uppercase, and keep diacritics distinct. Every spoken description word, including conjunctions and prepositions, must begin with this letter. Do not say the target, its inflections or obvious derivatives; do not use gestures or imitated sounds. Targets may begin with any letter. Show only the target and a letter reminder on the card. Include the game name and letter in completed-game results. Generation asks for targets suitable for the letter; the independent language/quality review does not evaluate describability and generates no hints.
 
 ## 6. AI card generation
 
@@ -150,9 +152,12 @@ Mobile-first layout with large touch targets, responsive desktop display, visibl
 5. AI integration: typed responses, prompt templates, batch queue, deduplication, failure/retry behavior.
 6. Forbidden Words UI and rules, active/guessing/admin views, card resolution, scoring and correction.
 7. Turn review, complete game summary, aggregate room scores, start another game.
-8. Minimal targeted unit tests (write alongside features); manually verify full 1v1 flow using laptop and phone. Fix blocking issues before starting Letter Game.
+8. Minimal targeted unit tests (write alongside features); manually verify full 1v1 flow using laptop and phone. Scenario-based manual acceptance is deferred until after Letter Game by the 2026-12-23 sequencing update.
 
 ### Milestone B — extend proven engine
+
+Sequencing update agreed 2026-12-23: implement Letter Game after informal Taboo play; defer scenario-based manual acceptance of both games until after this implementation. Existing manual checklists remain pending.
+
 9. Implement Letter Game using the shared engine, provider and card queue.
 10. Add only targeted unit coverage for letter-specific validation/rules and manually verify both game types can run sequentially in the same room, with cumulative scoring intact.
 11. Final MVP polish only where necessary for reliable play. Public deployment/history remain future work.
