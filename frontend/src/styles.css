@@ -54,3 +54,5 @@ main.offline{pointer-events:none;opacity:.55;transition:opacity .3s ease}
 .game-category{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:baseline;margin:0 0 16px;font-size:14px;overflow-wrap:anywhere}.game-category strong{color:#f5f2ee}
 .game.my-turn{border-color:var(--turn-accent);box-shadow:0 0 0 1px var(--turn-accent)}.your-turn-banner{display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 20px;border-radius:14px;border:1px solid var(--turn-accent);background:#24201b}.your-turn-symbol{flex:none;font-size:32px;font-weight:800;color:var(--turn-accent)}.your-turn-banner strong{display:block;color:var(--turn-accent);font-size:clamp(22px,5vw,28px);line-height:1.2}.your-turn-banner p{margin:6px 0 0;font-size:14px;color:#f5f2ee}.turn-tab-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--yellow)}
 @media(max-width:420px){.room-tabs{gap:14px}.room-tab{gap:6px}.your-turn-banner{padding:14px;gap:10px}}
+
+.score-row{padding:8px 10px;margin:4px 0;border-radius:8px;overflow-wrap:anywhere}.score-row.score-positive{background:rgba(105,215,162,.07)}.score-row.score-negative{background:rgba(255,122,99,.07)}
