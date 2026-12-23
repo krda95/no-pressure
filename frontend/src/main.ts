@@ -43,6 +43,8 @@ class App implements OnInit, OnDestroy {
     if(['READY','BETWEEN_TURNS'].includes(g.state))return g.next?.player===me;
     return ['TURN_ACTIVE','TURN_PAUSED'].includes(g.state)&&g.turn?.player===me;
   });
+  playing=computed(()=>['TURN_ACTIVE','TURN_PAUSED'].includes(this.game()?.state??''));
+  canFinishGame=computed(()=>{const g=this.game();return this.admin()&&this.connected()&&!!g?.next&&['READY','BETWEEN_TURNS'].includes(g.state);});
   teams:Team[]=['yellow','red'];
   categories=['General','Animals','Food','Travel','Movies','Sports','Science','Music','Everyday life'];
   difficulties=['Easy','Medium','Hard','Mixed'];
@@ -56,11 +58,10 @@ class App implements OnInit, OnDestroy {
   roomSettingsOpen=false;
   shareOpen=false;
   shareQrError=false;
+  private shareTrigger='room-share-button';
   step=0; stepDir:'fwd'|'back'='fwd'; openPlayer:string|null=null;
   inviteCopied=signal(false);
   inviteOrigin=signal(location.origin);
-  showQr=false;
-  qrError=false;
   readonly games:GameOption[]=[
     {id:'taboo',name:'Taboo',available:true},
     {id:'letter',name:'Gra na P',available:true},
@@ -129,7 +130,7 @@ class App implements OnInit, OnDestroy {
     const ws=this.ws;this.ws=undefined;ws?.close();clearTimeout(this.reconnect);
     this.room.set(null);this.session.set(null);this.connected.set(false);
     sessionStorage.removeItem('party-session');this.page='landing';this.showSetup=false;this.roomTab='main';this.closeRoomSettings();this.error.set(message);
-    this.showQr=false;this.closeShare();this.changeGame('taboo');
+    this.closeShare();this.changeGame('taboo');
   }
   send(action:string, fields:Record<string,unknown>={}){
     this.error.set('');
@@ -158,10 +159,16 @@ class App implements OnInit, OnDestroy {
     if(focus&&wasOpen)document.getElementById('room-settings-button')?.focus();
   }
   toggleRoomSettings(){this.closeShare();this.roomSettingsOpen=!this.roomSettingsOpen;this.newPassword='';}
-  toggleShare(){this.closeRoomSettings();this.shareOpen=!this.shareOpen;this.shareQrError=false;}
+  toggleShare(){this.closeRoomSettings();this.shareTrigger='room-share-button';this.shareOpen=!this.shareOpen;this.shareQrError=false;}
+  openShareFromLobby(event:MouseEvent){
+    // The outside-click handler would otherwise close the popover this click opens.
+    event.stopPropagation();
+    this.closeRoomSettings();this.shareTrigger='lobby-invite-button';this.shareOpen=true;this.shareQrError=false;
+    setTimeout(()=>document.getElementById('room-share-copy')?.focus());
+  }
   closeShare(focus=false){
     const wasOpen=this.shareOpen;this.shareOpen=false;
-    if(focus&&wasOpen)document.getElementById('room-share-button')?.focus();
+    if(focus&&wasOpen)document.getElementById(this.shareTrigger)?.focus();
   }
   closeRoomPopovers(){this.closeRoomSettings(true);this.closeShare(true);}
   dismissRoomPopovers(event:MouseEvent){
@@ -227,13 +234,15 @@ class App implements OnInit, OnDestroy {
   }
   clearPending(){clearTimeout(this.pendingTimer);this.pending.set(null);}
   correct(a:Attempt,points:number,team:Team){this.send('correct',{turnId:this.game()?.turn?.id,cardId:a.card.id,points,team});}
+  num(value:number){return String(value).replace('-','−');}
+  signed(value:number){return (value>0?'+':'')+this.num(value);}
   winner(s:Record<Team,number>){return s.yellow===s.red?'Remis':this.label(s.yellow>s.red?'yellow':'red')+' wygrywają';}
   preview(){if(this.game()?.preview||confirm("Podgląd zdradzi hasła przed rozpoczęciem gry. Kontynuować?"))this.send("preview");}
   finishGame(){
     const g=this.game();
-    if(!this.admin()||!this.connected()||!g||!g.next||!['READY','BETWEEN_TURNS'].includes(g.state))return;
-    const message=`Zakończyć grę i wrócić do lobby?\n\n${this.gameName(g.config)}\nŻółci: ${g.scores.yellow} · Czerwoni: ${g.scores.red}\n${this.winner(g.scores)}\nRozegrane tury: ${g.index} z ${g.plan.length}\n\nZapiszemy podsumowanie w Wynikach. Dotychczasowe punkty pozostaną w wyniku pokoju. Pozostałe tury nie zostaną rozegrane.`;
-    if(confirm(message))this.send('finishGame',{gameId:g.id,turnId:g.next.id});
+    if(!this.canFinishGame()||!g?.next)return;
+    const message=`Zakończyć grę i wrócić do lobby?\n\n${this.gameName(g.config)}\nŻółci: ${this.num(g.scores.yellow)} · Czerwoni: ${this.num(g.scores.red)}\n${this.winner(g.scores)}\nRozegrane tury: ${g.index} z ${g.plan.length}\n\nZapiszemy podsumowanie w Wynikach. Dotychczasowe punkty pozostaną w wyniku pokoju. Pozostałe tury nie zostaną rozegrane.`;
+    if(confirm(message)){this.closeRoomSettings();this.send('finishGame',{gameId:g.id,turnId:g.next.id});}
   }
   close(){if(confirm('Zakończyć pokój? Wszystkie dane zostaną bezpowrotnie usunięte.'))this.send('close');}
   remove(p:Player){if(confirm('Usunąć '+p.nickname+'?'))this.send('remove',{player:p.id});}
