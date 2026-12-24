@@ -27,7 +27,7 @@ def test_invalid_letters_are_rejected(letter):
 
 def test_unavailable_game_cannot_be_started():
     with pytest.raises(ValidationError):
-        Config(**CONFIG, game_type="spy")
+        Config(**CONFIG, game_type="revolver")
 
 
 def test_letter_cards_have_only_targets_and_share_room_exclusions():

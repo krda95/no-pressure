@@ -3,6 +3,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { HoldButton } from './hold-button';
+import { SecretCard } from './secret-card';
 
 type Team = 'yellow' | 'red';
 type RoomTab = 'main' | 'players' | 'results';
@@ -14,14 +15,16 @@ interface Card { id:string; word:string; forbidden_words?:string[] }
 interface Attempt { card:Card; outcome:string; points:number; team:Team; corrections:unknown[] }
 interface Slot { id:string; player:string; playerName:string; team:Team; round:number }
 interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; adminRevealed:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
-interface Config { game_type?:'taboo'|'letter'; allowed_letter?:string; rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
-interface Summary { id:string; config:Config; scores:Record<Team,number>; turns:Turn[]; endedEarly?:boolean }
-interface Game { id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
+interface Config { game_type?:'taboo'|'letter'|'spy'; yellow_spies?:number; red_spies?:number; admin_playing?:boolean; allowed_letter?:string; rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
+interface SpyPlayer { id:string; nickname:string; team:Team; eliminated:boolean; role?:'spy'|'regular' }
+interface SpyRound { id:string; round:number; location:string; scores:Record<Team,number>; players:SpyPlayer[] }
+interface Summary { spyRounds?:SpyRound[]; completedRounds?:number; id:string; config:Config; scores:Record<Team,number>; turns:Turn[]; endedEarly?:boolean }
+interface Game { roundNumber?:number; roundId?:string|null; participation?:'active'|'eliminated'|'spectator'; privateCard?:{role:'spy'|'regular';location?:string}; participants?:SpyPlayer[]; questions?:string[]; lastScore?:{team:Team;delta:number}|null; roundSummary?:SpyRound; id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
 interface Room { id:string; me:string; admin:string; players:Player[]; scores:Record<Team,number>; games:Summary[]; game:Game|null; serverTime:number }
 interface Session { roomId:string; token:string }
 
 @Component({
-  selector:'app-root', imports:[FormsModule,NgTemplateOutlet,HoldButton], templateUrl:'./app.html',
+  selector:'app-root', imports:[FormsModule,NgTemplateOutlet,HoldButton,SecretCard], templateUrl:'./app.html',
   host:{'(document:click)':'dismissRoomPopovers($event)','(document:keydown.escape)':'closeRoomPopovers()'}
 })
 class App implements OnInit, OnDestroy {
@@ -44,12 +47,17 @@ class App implements OnInit, OnDestroy {
     return ['TURN_ACTIVE','TURN_PAUSED'].includes(g.state)&&g.turn?.player===me;
   });
   playing=computed(()=>['TURN_ACTIVE','TURN_PAUSED'].includes(this.game()?.state??''));
+  // Live rounds use the slim header so the card and controls fit on a phone.
+  compact=computed(()=>this.playing()||this.game()?.state==='ROUND_ACTIVE');
+  canFinishSpy=computed(()=>this.admin()&&this.connected()&&['READY','ROUND_ACTIVE','ROUND_SUMMARY'].includes(this.game()?.state??''));
   canFinishGame=computed(()=>{const g=this.game();return this.admin()&&this.connected()&&!!g?.next&&['READY','BETWEEN_TURNS'].includes(g.state);});
   teams:Team[]=['yellow','red'];
   categories=['General','Animals','Food','Travel','Movies','Sports','Science','Music','Everyday life'];
   difficulties=['Easy','Medium','Hard','Mixed'];
   config:Config={game_type:'taboo',allowed_letter:'P',rounds:5,duration:60,category:'General',difficulty:'Medium',language:'pl',mode:'team'};
   category='General'; customCategory='';
+  spyLocked=signal(false);
+  private spyLockTimer?:ReturnType<typeof setTimeout>;
   joinId=new URLSearchParams(location.search).get('room')??'';
   page:'landing'|'create'|'join'=this.joinId?'join':'landing';
   nickname=''; password=''; team:Team|'neutral'='yellow';
@@ -65,7 +73,7 @@ class App implements OnInit, OnDestroy {
   readonly games:GameOption[]=[
     {id:'taboo',name:'Taboo',available:true},
     {id:'letter',name:'Gra na P',available:true},
-    {id:'spy',name:'Szpieg',available:false},
+    {id:'spy',name:'Szpieg',available:true},
     {id:'revolver',name:'Rewolwer',available:false}
   ];
   readonly wheelSectors=Array.from({length:12},(_,index)=>this.makeWheelSector(index));
@@ -90,7 +98,7 @@ class App implements OnInit, OnDestroy {
       if(cached && (!this.joinId || this.joinId===cached.roomId)){this.session.set(cached);this.connect();}
     }catch{sessionStorage.removeItem('party-session');}
   }
-  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.reconnect);clearTimeout(this.spinTimer);this.ws?.close();}
+  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.spyLockTimer);clearTimeout(this.reconnect);clearTimeout(this.spinTimer);this.ws?.close();}
   async enter(){
     this.error.set('');this.busy.set(true);
     try{
@@ -181,7 +189,7 @@ class App implements OnInit, OnDestroy {
     this.send('setup',{config:{...this.config,category:this.category==='custom'?this.customCategory.trim():this.category}});
     this.showSetup=false;
   }
-  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.config.game_type=this.chosenGame()!.id as 'taboo'|'letter';this.config.allowed_letter??='P';this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.config.game_type=this.chosenGame()!.id as 'taboo'|'letter'|'spy';this.config.allowed_letter??='P';this.config.yellow_spies??=1;this.config.red_spies??=1;this.config.admin_playing??=this.room()?.players.find(p=>p.id===this.room()?.me)?.team!=='neutral';this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
   chosenGame(){return this.selectedGame==='random'?this.drawnGame():this.games.find(g=>g.id===this.selectedGame)??null;}
   changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);this.landedSector.set(null);}
   private makeWheelSector(index:number){
@@ -209,13 +217,54 @@ class App implements OnInit, OnDestroy {
   }
   turnConfigValid(){const c=this.config;return Number.isInteger(c.rounds)&&c.rounds>=1&&c.rounds<=20&&Number.isInteger(c.duration)&&c.duration>=5&&c.duration<=300;}
   categoryValid(){return this.category!=='custom'||!!this.customCategory.trim();}
-  configValid(){return this.turnConfigValid()&&this.categoryValid()&&this.letterValid();}
+  configValid(){if(this.config.game_type==='spy')return this.spyConfigValid();return this.turnConfigValid()&&this.categoryValid()&&this.letterValid();}
   normalizedLetter(){return (this.config.allowed_letter??'').trim().normalize('NFC').toUpperCase();}
   letterValid(){return this.config.game_type!=='letter'||/^[A-ZĄĆĘŁŃÓŚŹŻ]$/.test(this.normalizedLetter());}
   categoryLabel(value:string){return ({General:'Ogólne',Animals:'Zwierzęta',Food:'Jedzenie',Travel:'Podróże',Movies:'Filmy',Sports:'Sport',Science:'Nauka',Music:'Muzyka','Everyday life':'Życie codzienne'} as Record<string,string>)[value]??value;}
   difficultyLabel(value:string){return ({Easy:'Łatwy',Medium:'Średni',Hard:'Trudny',Mixed:'Mieszany'} as Record<string,string>)[value]??value;}
   outcomeLabel(value:string){return ({correct:'Zgadnięte',skip:'Pominięte',violation:'Naruszenie',unresolved:'Nierozstrzygnięte',corrected:'Skorygowane'} as Record<string,string>)[value]??'Nieznany wynik';}
-  gameName(config:Config){return config.game_type==='letter'?'Gra na P':'Taboo';}
+  gameName(config:Config){return config.game_type==='spy'?'Szpieg':config.game_type==='letter'?'Gra na P':'Taboo';}
+  myTeam(){return this.room()?.players.find(p=>p.id===this.room()?.me)?.team??'neutral';}
+  spyCount(team:Team){return this.room()?.players.filter(p=>p.team===team&&p.connected&&!p.waiting&&(this.config.admin_playing||p.id!==this.room()?.admin)).length??0;}
+  // Names the first thing to fix, or returns an empty string when the setup is valid.
+  spyProblem(){
+    const c=this.config,count={yellow:this.spyCount('yellow'),red:this.spyCount('red')},total=count.yellow+count.red;
+    const host=this.room()?.players.find(p=>p.id===this.room()?.admin);
+    if(!Number.isInteger(c.rounds)||c.rounds<1||c.rounds>20)return 'Ustaw od 1 do 20 rund.';
+    if(c.admin_playing&&host?.team==='neutral')return 'Aby grać, przejdź do drużyny w zakładce Gracze albo wybierz „Tylko prowadzę”.';
+    if(total<4)return `Potrzeba co najmniej 4 połączonych graczy. Teraz: ${total}.`;
+    if(total>20)return `Może grać najwyżej 20 osób. Teraz: ${total}.`;
+    for(const [team,spies] of [['yellow',c.yellow_spies??0],['red',c.red_spies??0]] as [Team,number][]){
+      if(!count[team])return `${this.label(team)} nie mają żadnego połączonego gracza.`;
+      if(spies>=count[team])return `${this.label(team)}: szpiegów może być najwyżej ${count[team]-1}, bo potrzebny jest też zwykły gracz.`;
+    }
+    if(!c.yellow_spies&&!c.red_spies)return 'Wybierz co najmniej jednego szpiega.';
+    return '';
+  }
+  spyConfigValid(){return !this.spyProblem();}
+  spyFields(){return [
+    {key:'rounds' as const,label:'Liczba rund',hint:'Każda runda to inna lokalizacja i nowe role.',min:1,max:20},
+    ...this.teams.map(team=>({key:team==='yellow'?'yellow_spies' as const:'red_spies' as const,label:`Szpiedzy · ${this.label(team)}`,
+      hint:`Połączeni gracze: ${this.spyCount(team)}`,min:0,max:Math.max(0,this.spyCount(team)-1)}))
+  ];}
+  spyStep(key:'rounds'|'yellow_spies'|'red_spies',value:number){this.config[key]=value;}
+  spyAction(action:string,fields:Record<string,unknown>={}){
+    const g=this.game();if(!g||!this.admin()||!this.connected())return;
+    this.send(action,{...fields,gameId:g.id,roundId:g.roundId??null});
+  }
+  spyScore(team:Team,delta:number){
+    // A double tap must not award the points twice.
+    if(this.spyLocked())return;
+    this.spyLocked.set(true);this.spyLockTimer=setTimeout(()=>this.spyLocked.set(false),600);
+    navigator.vibrate?.(delta>0?12:8);
+    this.spyAction('spyScore',{team,delta});
+  }
+  spyFinish(){
+    const g=this.game();if(!g||!this.canFinishSpy())return;
+    const active=g.state==='ROUND_ACTIVE';
+    if(confirm(`Zakończyć grę przed czasem?\n\n${active?'Bieżąca runda skończy się teraz, a lokalizacja i role zostaną ujawnione. ':''}Zdobyte punkty zostaną zachowane.`)){this.closeRoomSettings();this.spyAction('spyFinish');}
+  }
+  spyEnd(){if(confirm('Zakończyć rundę i ujawnić lokalizację oraz role wszystkich graczy?'))this.spyAction('spyEnd');}
   moves(p:Player):(Team|'neutral')[]{return (['yellow','red','neutral'] as const).filter(t=>t!==p.team&&(t!=='neutral'||p.id===this.room()?.admin));}
   name(id:string){return this.room()?.players.find(p=>p.id===id)?.nickname??'Gracz';}
   label(team:string){return team==='yellow'?'Żółci':team==='red'?'Czerwoni':'Prowadzący';}

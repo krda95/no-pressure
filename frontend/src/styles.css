@@ -77,3 +77,15 @@ main.offline{pointer-events:none;opacity:.55;transition:opacity .3s ease}
 @media(prefers-reduced-motion:reduce){.pop-in{animation-name:fade-in}.pop-out{animation-name:fade-out}}
 @media(prefers-reduced-transparency:reduce){.turn-actions{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(prefers-contrast:more){:root{--muted:#d6d6dc;--line:#85858f}.panel,.secondary,.room-share-popover,.room-settings-popover{border-color:var(--line)}.turn-actions,.reconnect{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}.score small{opacity:1}}
+
+/* Spy: private card first, moderation below, ending the round always within reach */
+.spy-status{display:flex;align-items:center;gap:10px;margin-bottom:12px}.spy-status .team-chip{margin:0}.spy-out{min-height:160px}
+.spy-admin{margin:16px 0 20px}.spy-admin>details{margin:0 0 20px;padding:0;border:0}.spy-admin summary{min-height:44px;align-content:center;margin:0}.spy-admin>h3{margin:0 0 4px}
+.spy-questions{margin:4px 0 0;padding-left:28px}.spy-questions li{margin-bottom:12px}
+.spy-team-score{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px}.spy-team-score>b{display:flex;align-items:center;gap:8px}
+.spy-score-actions{display:flex;gap:6px}.spy-score-actions button{flex:1;min-width:0;margin:0;padding:10px 4px;font-variant-numeric:tabular-nums}
+.spy-undo{width:100%;margin:4px 0 16px;font-size:.875rem}.spy-undo:disabled{text-decoration:none}
+.spy-participant{flex-wrap:nowrap;gap:12px}.spy-participant .team-dot{flex:none}.spy-participant>div{flex:1;min-width:0;overflow-wrap:anywhere}.spy-participant small{display:block;color:var(--muted)}.spy-participant button{flex:none;width:auto;margin:0;padding:10px 12px;font-size:.875rem}.spy-participant.out b{color:var(--muted);text-decoration:line-through}
+.spy-steppers{border:1px solid var(--line);border-radius:14px;background:#0f0f11;padding:0 12px}.stepper{display:flex;align-items:center;gap:8px;padding:12px 0}.stepper+.stepper{border-top:1px solid var(--line)}.stepper>div{flex:1;min-width:0}.stepper small{display:block;margin-top:2px;color:var(--muted)}.stepper output{min-width:28px;text-align:center;font-size:1.125rem;font-weight:700;font-variant-numeric:tabular-nums}.stepper .icon-button{color:#f5f2ee}
+.spy-problem{min-height:1.45em;margin:16px 0 0;color:#ffb3a5;font-size:.875rem}
+.spy-round-summary{margin:18px 0}.spy-round-summary .person{font-size:.875rem}.spy-round-summary .person>span:first-child{display:flex;align-items:center;gap:8px}

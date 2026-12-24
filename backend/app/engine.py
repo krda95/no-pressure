@@ -7,6 +7,8 @@ import time
 import uuid
 from collections import Counter
 
+from . import spy
+
 TEAMS = ("yellow", "red")
 CARD_POLICY = 2
 LETTER_CARD_POLICY = 3
@@ -68,6 +70,8 @@ def plan(players, rounds):
 
 
 def new_game(room, config):
+    if config.get("game_type") == "spy":
+        return spy.new_game(room, config)
     return {"id": uid(), "config": config, "card_policy": card_policy(config), "state": "GENERATING", "error": None, "refilling": True,
             "queue": [], "plan": plan(room["players"], config["rounds"]), "index": 0,
             "turns": [], "turn": None, "preview": False}
@@ -82,6 +86,8 @@ def scores(turns):
 
 
 def game_scores(game):
+    if spy.is_spy(game):
+        return spy.game_scores(game)
     # Current attempts are provisional until review; confirm moves the same
     # turn to history, so it must never be counted twice.
     return scores(game["turns"] + ([game["turn"]] if game["turn"] else []))
@@ -242,6 +248,8 @@ def public_turn(turn, reveal=False, review=False, now=None):
 
 
 def summary(game):
+    if spy.is_spy(game):
+        return spy.summary(game)
     return {"id": game["id"], "config": game["config"], "scores": scores(game["turns"]),
             "endedEarly": game.get("ended_early", False),
             "turns": [public_turn(t, review=True) for t in game["turns"]]}
@@ -254,6 +262,9 @@ def snapshot(room, pid, now=None):
             "players": [{k: p[k] for k in ("id", "nickname", "team", "connected", "waiting")} for p in room["players"]],
             "scores": total_scores(room), "games": [summary(x) for x in room["games"]], "game": None,
             "serverTime": now if now is not None else time.time()}
+    if spy.is_spy(g):
+        data["game"] = spy.snapshot(g, pid, admin)
+        return data
     if g:
         t = g["turn"]
         reveal = bool(t and g["state"] == "TURN_ACTIVE" and (t["player"] == pid or admin and t["revealed"]))

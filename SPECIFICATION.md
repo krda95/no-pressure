@@ -1,6 +1,6 @@
 # No Pressure — MVP specification
 
-Status: agreed product scope and initial implementation plan, 2026-12-22. Letter Game refinement agreed 2026-12-23.
+Status: agreed product scope and initial implementation plan, 2026-12-22. Letter Game refinement agreed 2026-12-23. Spy MVP added 2026-12-24; see [SPY_SPECIFICATION.md](SPY_SPECIFICATION.md).
 Product name: No Pressure.
 
 ## 1. Product goal and delivery strategy
@@ -53,7 +53,7 @@ Before each game, administrator selects:
 - Guessing mode: Team only (default) or All players.
 - Letter Game only: allowed letter, default P.
 
-The lobby single-select game picker currently offers Taboo (Forbidden Words), Gra na P (Letter Game), Szpieg (coming soon), Rewolwer (coming soon), and a random-choice option. Random choice shows an animated twelve-sector wheel with alternating yellow/red fields, radial game labels, a gold rim/hub and a fixed gold pointer at the top. Each game appears on three equal sectors, giving equal chances. Choose a sector uniformly and align its center with the pointer; announce the matching game. Respect reduced-motion preferences and prevent overlapping spins. Selecting or drawing any unavailable game shows a coming-soon message; it must not start Taboo under another name or begin AI generation. Taboo and Letter Game can proceed to setup; Szpieg and Rewolwer remain unavailable. The picker/draw is local to the administrator's screen.
+The lobby single-select game picker currently offers Taboo (Forbidden Words), Gra na P (Letter Game), Szpieg (Spy), Rewolwer (coming soon), and a random-choice option. Random choice shows an animated twelve-sector wheel with alternating yellow/red fields, radial game labels, a gold rim/hub and a fixed gold pointer at the top. Each game appears on three equal sectors, giving equal chances. Choose a sector uniformly and align its center with the pointer; announce the matching game. Respect reduced-motion preferences and prevent overlapping spins. Selecting or drawing any unavailable game shows a coming-soon message; it must not start Taboo under another name or begin AI generation. Taboo and Letter Game proceed to the shared setup; Szpieg opens its round/role setup; Rewolwer remains unavailable. The picker/draw is local to the administrator's screen.
 
 A round consists of exactly one turn per team. Teams alternate, beginning with a randomly selected team. Shuffle player order separately within each team, rotate through that order, and wrap around when exhausted. The administrator can change future turn order, preserving equal planned turns for each team. A neutral administrator is never selected.
 
@@ -72,6 +72,14 @@ Game flow:
 Early finish: in READY or BETWEEN_TURNS, administrator may choose Zakończ grę from the gear menu. Show a confirmation dialog with current scores and completed/planned turn counts. Acceptance archives the existing completed turns as an early-ended game and immediately returns everyone to the lobby. Keep cumulative scores and target exclusions, cancel background refill, and release waiting spectators for the next game. Unplayed turns do not create attempts or points. Reject unauthorized, stale game/next-turn requests and early-finish requests in other states. Results show the early-ended status and completed turn count.
 
 Suggested game states: CONFIGURING, GENERATING, READY, BETWEEN_TURNS, TURN_ACTIVE, TURN_PAUSED, TURN_REVIEW, GAME_FINISHED. Room states can be LOBBY, IN_GAME and CLOSED. States and actions are enforced by the backend, not UI visibility.
+
+### Spy (third game, 2026-12-24)
+
+The supplied [Spy MVP requirements](SPY_SPECIFICATION.md) define simultaneous rounds for 4–20 active participants, with no timer. Reuse rooms, teams, administrator permissions, Redis persistence and cumulative scores; keep Taboo and Letter Game rules unchanged. Configure rounds, spies per team, administrator participation and content language. Each team needs a regular player, with at least one spy overall (zero in one team is allowed). Capture the connected playing roster at setup, excluding waiting players and a non-playing administrator.
+
+Generate all unique locations and 20 universal questions before play using the existing structured provider. Draw locations at random from a larger generated pool and exclude those used by earlier games in the room. Generate questions independently of locations; keep both pools server-side, returning questions only to the current administrator. No refill during play. Use GENERATING → READY → ROUND_ACTIVE → ROUND_SUMMARY → ROUND_ACTIVE, with GAME_FINISHED after the last round. Each round draws new roles per team and resets eliminated status. Reconnect preserves roles and scores. The administrator may undo the last score change, correct the latest round from its summary, and end the game early (a round in progress is closed and its points kept). The administrator manually adjusts team scores, eliminates/restores participants and ends the round after verbal adjudication; these actions never automatically resolve accusations or end rounds. All Spy mutations validate administrator, game ID, round ID and state within the room lock.
+
+Snapshots expose only the recipient's active private card (regular: location; spy: role only). The card is covered until held and must look identical for both roles. Eliminated participants and spectators receive no card. No administrator preview, full role map or future locations during active rounds. Round summaries reveal the location, all roles, elimination status and per-round scores. Game summaries reuse room results and totals, adding round count and round breakdown. No event history or individual points. End-of-game lobby return archives the summary once and releases waiting players.
 
 ## 5. Rules and scoring
 

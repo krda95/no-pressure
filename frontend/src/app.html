@@ -1,5 +1,5 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><mask id="np-red" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><circle cx="50" cy="50" r="45" fill="#fff"/><circle cx="52.6" cy="49" r="43.2" fill="#000"/></mask><mask id="np-amber" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><circle cx="50" cy="50" r="38" fill="#fff"/><circle cx="47.6" cy="50.9" r="36.4" fill="#000"/></mask><symbol id="np-logo" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#000"/><circle cx="50" cy="50" r="45" fill="#d23a22" mask="url(#np-red)"/><circle cx="50" cy="50" r="38" fill="#e9a23b" mask="url(#np-amber)"/></symbol></defs></svg>
-<header class="topbar" [class.slim]="playing()&&roomTab==='main'"><div class="brand"><svg class="logo" aria-hidden="true"><use href="#np-logo"/></svg> No Pressure</div>@if(room();as r){
+<header class="topbar" [class.slim]="compact()&&roomTab==='main'"><div class="brand"><svg class="logo" aria-hidden="true"><use href="#np-logo"/></svg> No Pressure</div>@if(room();as r){
   <div class="room-share"><span class="room-code">Pokój {{r.id}}</span>
     <button id="room-share-button" class="icon-button room-share-button" type="button" title="Udostępnij pokój" aria-label="Udostępnij pokój" [attr.aria-expanded]="shareOpen" aria-controls="room-share-panel" (click)="toggleShare()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 10v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9"/></svg></button>
     @if(shareOpen){<div id="room-share-panel" class="room-share-popover" animate.enter="pop-in" animate.leave="pop-out" role="region" aria-labelledby="room-share-title">
@@ -30,7 +30,7 @@
     </form></section>
   }
 } @else if(room();as r){
-  <div class="scoreboard" [class.slim]="playing()&&roomTab==='main'">@for(t of teams;track t){<div class="score" [class]="t"><span>{{label(t)}}</span><strong>{{num(r.scores[t])}}</strong><small>Wynik</small></div>}</div>
+  <div class="scoreboard" [class.slim]="compact()&&roomTab==='main'">@for(t of teams;track t){<div class="score" [class]="t"><span>{{label(t)}}</span><strong>{{num(r.scores[t])}}</strong><small>Wynik</small></div>}</div>
   <div class="room-navigation">
     <div class="room-tabs" role="tablist" aria-label="Widoki pokoju" (keydown)="onRoomTabKey($event)">
       <button id="room-main-tab" class="room-tab" role="tab" [class.selected]="roomTab==='main'" [attr.aria-selected]="roomTab==='main'" aria-controls="room-main-panel" [tabIndex]="roomTab==='main'?0:-1" (click)="selectRoomTab('main')">{{game()?'Gra':'Lobby'}}@if(myTurn()){<span class="turn-tab-dot" aria-hidden="true"></span><span class="sr-only"> — teraz Twoja tura</span>}</button>
@@ -46,7 +46,8 @@
           <div class="section-head"><h3 id="room-settings-title">Ustawienia pokoju</h3><button class="icon-button" type="button" aria-label="Zamknij ustawienia" (click)="closeRoomSettings(true)">×</button></div>
           <form (ngSubmit)="send('password',{password:newPassword});closeRoomSettings(true)"><label>Nowe hasło pokoju<input name="roomPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" required maxlength="128" placeholder="Wpisz nowe hasło"></label><button class="secondary" type="submit" [disabled]="!newPassword">Zmień hasło</button></form>
           <div class="room-settings-danger">
-            @if(game();as g){@if(g.state!=='GENERATING'&&g.state!=='GAME_FINISHED'){<button class="secondary destructive" type="button" [disabled]="!canFinishGame()" (click)="finishGame()">Zakończ grę</button>@if(!canFinishGame()){<p class="small">Grę możesz zakończyć między turami.</p>}}}
+            @if(game();as g){@if(g.config.game_type!=='spy'&&g.state!=='GENERATING'&&g.state!=='GAME_FINISHED'){<button class="secondary destructive" type="button" [disabled]="!canFinishGame()" (click)="finishGame()">Zakończ grę</button>@if(!canFinishGame()){<p class="small">Grę możesz zakończyć między turami.</p>}}}
+            @if(canFinishSpy()){<button class="secondary destructive" type="button" (click)="spyFinish()">Zakończ grę</button>}
             <button class="danger" type="button" (click)="close()">Zakończ pokój</button></div>
         </div>}
       </div>
@@ -55,6 +56,7 @@
   <div id="room-main-panel" role="tabpanel" aria-labelledby="room-main-tab" [hidden]="roomTab!=='main'" tabindex="0">
   @if(!game()){
     @if(admin()&&showSetup){
+    @if(config.game_type==='spy'){<ng-container *ngTemplateOutlet="spySetup"/>}@else{
     <section class="panel wizard" aria-labelledby="wizard-title">
       <div class="wizard-head"><div><span class="eyebrow">Nowa gra · {{gameName(config)}}</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div></div>
       <div class="steps" role="progressbar" aria-valuemin="1" aria-valuemax="3" [attr.aria-valuenow]="step+1" [attr.aria-valuetext]="'Krok '+(step+1)+' z 3'">@for(i of [0,1,2];track i){<span [class.done]="i<=step"></span>}</div>
@@ -91,6 +93,7 @@
         @if(step<2){<button class="primary" type="button" [disabled]="!stepValid()" (click)="go(1)">Dalej</button>}@else{<button class="primary" type="button" [disabled]="!configValid()" (click)="setup()">Rozpocznij grę</button>}
       </div>
     </section>
+    }
     } @else {
     <section class="panel" aria-label="Lobby pokoju">
       <button id="lobby-invite-button" class="secondary lobby-invite" type="button" [attr.aria-expanded]="shareOpen" aria-controls="room-share-panel" (click)="openShareFromLobby($event)">Zaproś graczy</button>
@@ -118,14 +121,15 @@
             </div>
           }
           @if(chosenGame();as choice){
-            @if(choice.available){<button class="primary" [disabled]="spinning()" (click)="openSetup()">Zagraj w {{choice.name}}</button>}
-            @else{<div class="game-soon" role="status"><b>{{choice.name}} — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo, Grę na P lub losuj ponownie.</p></div>}
+            @if(choice.available){<button class="primary" [disabled]="spinning()" (click)="openSetup()">Zagraj w {{choice.id==='spy'?'Szpiega':choice.id==='letter'?'Grę na P':choice.name}}</button>}
+            @else{<div class="game-soon" role="status"><b>{{choice.name}} — wkrótce</b><p>Ta gra nie jest jeszcze dostępna. Wybierz Taboo, Grę na P, Szpiega lub losuj ponownie.</p></div>}
           }
         </div>
       }@else{<p class="muted">Czekamy, aż administrator rozpocznie grę.</p>}
     </section>
     }
   } @else if(game();as g){
+    @if(g.config.game_type==='spy'){<ng-container *ngTemplateOutlet="spyGame;context:{$implicit:g}"/>}@else{
     <section class="panel game" [class.playing]="playing()" [class.my-turn]="myTurn()" [style.--turn-accent]="(g.turn?.team??g.next?.team)==='red'?'var(--red-text)':'var(--yellow)'">
       @if(myTurn()&&!playing()){<div class="your-turn-banner" role="status">
         <span class="your-turn-symbol" aria-hidden="true">→</span><div><strong>Teraz Twoja tura!</strong><p>Przygotuj się do opisywania haseł i przytrzymaj przycisk rozpoczęcia.</p></div>
@@ -174,14 +178,82 @@
       }
       @if(admin()&&['READY','BETWEEN_TURNS','TURN_ACTIVE','TURN_PAUSED','TURN_REVIEW'].includes(g.state)){<details><summary>Przyszłe tury</summary>@for(slot of future();track slot.id;let i=$index){<div class="person"><span>{{slot.round}} · {{name(slot.player)}} · {{label(slot.team)}}</span><div><button class="icon-button" type="button" aria-label="Przesuń turę wcześniej" [disabled]="i<2" (click)="move(i,-1)">↑</button><button class="icon-button" type="button" aria-label="Przesuń turę później" [disabled]="i+2>=future().length" (click)="move(i,1)">↓</button></div></div>}</details>}
     </section>
+    }
   }
   </div>
   <div id="room-players-panel" role="tabpanel" aria-labelledby="room-players-tab" [hidden]="roomTab!=='players'" tabindex="0"><section class="panel"><h2>Gracze</h2><ng-container *ngTemplateOutlet="roster;context:{lobby:!game()}"/>@if(admin()&&!game()){<p class="small hint">Dotknij gracza, aby przenieść go do innej drużyny.</p>}</section></div>
-  <div id="room-results-panel" role="tabpanel" aria-labelledby="room-results-tab" [hidden]="roomTab!=='results'" tabindex="0"><section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{gameName(s.config)}}@if(s.config.game_type==='letter'){ · litera {{s.config.allowed_letter}}} · {{num(s.scores.yellow)}} : {{num(s.scores.red)}}@if(s.endedEarly){ · zakończona wcześniej}</summary>@if(s.endedEarly){<p class="small muted">Rozegrane tury: {{s.turns.length}} z {{s.config.rounds*2}}. Wynik obejmuje zatwierdzone tury.</p>}@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{num(t.scores?.yellow??0)}} : {{num(t.scores?.red??0)}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small score-row" [class.score-positive]="a.points>0" [class.score-negative]="a.points<0">{{a.card.word}} · {{signed(a.points)}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>
+  <div id="room-results-panel" role="tabpanel" aria-labelledby="room-results-tab" [hidden]="roomTab!=='results'" tabindex="0"><section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{gameName(s.config)}}@if(s.config.game_type==='letter'){ · litera {{s.config.allowed_letter}}} · {{num(s.scores.yellow)}} : {{num(s.scores.red)}}@if(s.endedEarly){ · zakończona wcześniej}</summary>@if(s.config.game_type==='spy'){<p>Rozegrane rundy: {{s.completedRounds}} / {{s.config.rounds}}</p>@for(round of s.spyRounds??[];track round.id){<ng-container *ngTemplateOutlet="spyRoundSummary;context:{$implicit:round}"/>}}@if(s.endedEarly&&s.config.game_type!=='spy'){<p class="small muted">Rozegrane tury: {{s.turns.length}} z {{s.config.rounds*2}}. Wynik obejmuje zatwierdzone tury.</p>}@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{num(t.scores?.yellow??0)}} : {{num(t.scores?.red??0)}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small score-row" [class.score-positive]="a.points>0" [class.score-negative]="a.points<0">{{a.card.word}} · {{signed(a.points)}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>
   </div>
   @if(!admin()){<footer><button class="tertiary destructive" (click)="send('leave')">Opuść pokój</button></footer>}
 }
 </main>
+<ng-template #spySetup>
+  <section class="panel" aria-labelledby="spy-setup-title">
+    <span class="eyebrow">Nowa gra</span><h2 id="spy-setup-title">Szpieg</h2>
+    <p>Wszyscy poza szpiegami znają lokalizację. Pytajcie, wskazujcie szpiegów i zgadujcie na głos.</p>
+    <div class="step spy-setup">
+      <div class="field"><span class="field-label">Twój udział</span><div class="choices">
+        <button class="choice" type="button" [class.selected]="config.admin_playing" [attr.aria-pressed]="!!config.admin_playing" (click)="config.admin_playing=true"><b>Gram i prowadzę</b><small>Losujesz rolę jak pozostali gracze.</small></button>
+        <button class="choice" type="button" [class.selected]="!config.admin_playing" [attr.aria-pressed]="!config.admin_playing" (click)="config.admin_playing=false"><b>Tylko prowadzę</b><small>Bez roli i udziału w punktacji.</small></button>
+      </div></div>
+      <div class="spy-steppers">@for(f of spyFields();track f.key){@let value=config[f.key]??0;<div class="stepper" role="group" [attr.aria-label]="f.label">
+        <div><b>{{f.label}}</b><small>{{f.hint}}</small></div>
+        <button class="icon-button" type="button" [attr.aria-label]="'Mniej: '+f.label" [disabled]="value<=f.min" (click)="spyStep(f.key,value-1)">−</button>
+        <output aria-live="polite">{{value}}</output>
+        <button class="icon-button" type="button" [attr.aria-label]="'Więcej: '+f.label" [disabled]="value>=f.max" (click)="spyStep(f.key,value+1)">+</button>
+      </div>}</div>
+      <div class="field"><span class="field-label">Język lokalizacji i pytań</span><div class="segmented">@for(l of [['pl','Polski'],['en','Angielski']];track l[0]){<button type="button" [class.selected]="config.language===l[0]" [attr.aria-pressed]="config.language===l[0]" (click)="config.language=l[0]">{{l[1]}}</button>}</div></div>
+    </div>
+    <p class="spy-problem" role="status">{{spyProblem()}}</p>
+    <div class="action-footer"><button class="tertiary" type="button" (click)="showSetup=false">Anuluj</button><button class="primary" type="button" [disabled]="!spyConfigValid()||!connected()" (click)="setup()">Rozpocznij grę</button></div>
+  </section>
+</ng-template>
+<ng-template #spyGame let-g>
+  <section class="panel game" aria-labelledby="spy-game-title">
+    <div class="section-head"><h2 id="spy-game-title">Szpieg</h2><span class="muted">Runda {{g.roundNumber}} / {{g.config.rounds}}</span></div>
+    @if(g.error){<div class="error" role="alert">{{g.error}} @if(admin()){<button class="secondary" [disabled]="g.refilling" (click)="send('retry')">Ponów</button>}</div>}
+    @if(g.state==='GENERATING'){
+      <div class="center"><h2>{{g.error?'Zestaw nie jest jeszcze gotowy':'Przygotowujemy lokalizacje i pytania…'}}</h2><p>AI przygotowuje treści na całą grę.</p>@if(g.error&&admin()&&!g.refilling){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
+    }@else if(g.state==='READY'){
+      <div class="center"><h2>Gotowi na pierwszą rundę?</h2><p>Każdy dostanie prywatną kartę. Odsłaniaj ją tak, by nikt inny nie widział.</p>@if(admin()){<button class="primary" (click)="spyAction('spyNext')">Rozpocznij rundę</button>}@else{<p>Czekamy na administratora.</p>}</div>
+    }@else if(g.state==='ROUND_ACTIVE'){
+      @if(g.participation==='active'){
+        <div class="spy-status"><span class="team-chip" [class]="myTeam()">{{label(myTeam())}}</span><span class="small muted" role="status">Uczestniczysz w tej rundzie</span></div>
+        <app-secret-card [contextKey]="g.roundId??''" [title]="g.privateCard?.role==='spy'?'Jesteś szpiegiem':g.privateCard?.location??''" [hint]="g.privateCard?.role==='spy'?'Słuchaj odpowiedzi i spróbuj odgadnąć miejsce.':'Znasz miejsce. Nie zdradź go szpiegom.'"/>
+      }@else if(g.participation==='eliminated'){
+        <div class="secret placeholder spy-out"><h2>Wyeliminowano Cię z rundy</h2><p>Wrócisz do gry automatycznie w następnej rundzie.</p></div>
+      }@else if(admin()){<p>Prowadzisz rozgrywkę bez własnej roli.</p>}@else{<div class="center"><h2>Obserwujesz rozgrywkę</h2><p>Dołączysz do gry w kolejnej rozgrywce.</p></div>}
+      @if(admin()){
+        <div class="spy-admin" role="group" aria-label="Panel administratora">
+          @if(g.questions?.length){<details><summary>Proponowane pytania ({{g.questions.length}})</summary><ol class="spy-questions">@for(question of g.questions;track $index){<li>{{question}}</li>}</ol></details>}
+          <h3>Punktacja</h3><p class="small">Wskazanie szpiega +2 / −1. Odgadnięcie miejsca +3 / −1.</p>
+          <ng-container *ngTemplateOutlet="spyScoring;context:{$implicit:g,deltas:[-1,2,3]}"/>
+          <h3>Uczestnicy rundy</h3>
+          @for(p of g.participants;track p.id){<div class="person spy-participant" [class.out]="p.eliminated"><span class="team-dot" [class]="p.team"></span><div><b>{{p.nickname}}</b><small>{{p.eliminated?'Poza rundą':'W grze'}}</small></div><button class="secondary" [attr.aria-label]="(p.eliminated?'Przywróć: ':'Wyeliminuj: ')+p.nickname" (click)="spyAction('spyPlayer',{player:p.id,eliminated:!p.eliminated})">{{p.eliminated?'Przywróć':'Wyeliminuj'}}</button></div>}
+        </div>
+        <div class="turn-actions"><button class="primary" (click)="spyEnd()">Zakończ rundę</button></div>
+      }
+    }@else if(g.state==='ROUND_SUMMARY'||g.state==='GAME_FINISHED'){
+      @if(g.state==='GAME_FINISHED'){<div class="center"><h1>{{winner(g.scores)}}</h1><p>Koniec gry · Rozegrane rundy: {{g.summary?.completedRounds}} z {{g.config.rounds}}</p>@if(room()?.games?.length){<p>Wynik tej gry: <b>Żółci {{num(g.scores.yellow)}}</b> · <b>Czerwoni {{num(g.scores.red)}}</b></p>}</div>}@else{<h2>Podsumowanie rundy</h2>}
+      @if(g.roundSummary;as round){<ng-container *ngTemplateOutlet="spyRoundSummary;context:{$implicit:round}"/>
+        @if(admin()){<details><summary>Popraw punkty rundy</summary><ng-container *ngTemplateOutlet="spyScoring;context:{$implicit:g,deltas:[-1,1]}"/></details>}}
+      @if(admin()){@if(g.state==='GAME_FINISHED'){<button class="primary" (click)="send('lobby')">Wróć do lobby</button>}@else{<button class="primary" (click)="spyAction('spyNext')">Następna runda</button>}}@else{<p class="small">Czekamy na administratora.</p>}
+    }
+  </section>
+</ng-template>
+<ng-template #spyScoring let-g let-deltas="deltas">
+  <div class="field-grid">@for(t of teams;track t){<div class="spy-team-score" role="group" [attr.aria-label]="label(t)">
+    <b><span class="team-dot" [class]="t"></span>{{label(t)}}</b>
+    <div class="spy-score-actions">@for(delta of deltas;track delta){<button class="secondary" [attr.aria-label]="label(t)+' '+signed(delta)" [disabled]="spyLocked()" (click)="spyScore(t,delta)">{{signed(delta)}}</button>}</div>
+  </div>}</div>
+  <button class="tertiary spy-undo" type="button" [disabled]="!g.lastScore" (click)="spyAction('spyUndo')">{{g.lastScore?'Cofnij: '+label(g.lastScore.team)+' '+signed(g.lastScore.delta):'Brak punktów do cofnięcia'}}</button>
+</ng-template>
+<ng-template #spyRoundSummary let-round>
+  <div class="spy-round-summary"><h3>Runda {{round.round}} · {{round.location}}</h3>
+    <p>Punkty rundy: Żółci {{signed(round.scores.yellow)}} · Czerwoni {{signed(round.scores.red)}}</p>
+    @for(p of round.players;track p.id){<div class="person"><span><span class="team-dot" [class]="p.team"></span> {{p.nickname}}</span><span>{{p.role==='spy'?'Szpieg':'Zwykły gracz'}}{{p.eliminated?' · Wyeliminowany':''}}</span></div>}
+  </div>
+</ng-template>
 <ng-template #roster let-lobby="lobby">
   <div class="roster">@for(t of teams;track t){<div class="roster-col" [class]="'col-'+t"><h3><span class="team-dot" [class]="t"></span>{{label(t)}}<small>{{players(t).length}}</small></h3>
     @for(p of players(t);track p.id){<ng-container *ngTemplateOutlet="member;context:{$implicit:p,lobby:lobby}"/>}@empty{<p class="muted small empty">Brak graczy</p>}</div>}</div>

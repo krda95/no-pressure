@@ -15,6 +15,8 @@ from qrcode.image.svg import SvgPathFillImage
 from redis.asyncio import Redis
 
 from . import engine as e
+from . import spy
+from .spy_content import generate_content
 from .cards import OPTIONS, IncompleteBatch, OpenAIProvider, generate_batch, normalize
 from .repository import RoomRepository
 
@@ -53,6 +55,15 @@ class Config(BaseModel):
         if len(value) != 1 or value not in "ABCDEFGHIJKLMNOPQRSTUVWXYZĄĆĘŁŃÓŚŹŻ":
             raise ValueError("Choose one letter")
         return value
+
+
+class SpyConfig(BaseModel):
+    game_type: Literal["spy"]
+    rounds: int = Field(ge=1, le=int(os.getenv("MAX_ROUNDS", "20")))
+    yellow_spies: int = Field(default=1, ge=0, le=19, strict=True)
+    red_spies: int = Field(default=1, ge=0, le=19, strict=True)
+    admin_playing: bool = True
+    language: Literal["pl", "en"] = "pl"
 
 
 def nickname(value):
@@ -143,8 +154,29 @@ async def generation(rid, gid, config, excluded, count):
         await persist(room)
 
 
+async def spy_generation(rid, gid, config, locations, questions, used):
+    locations, questions, error = await generate_content(OpenAIProvider(), config, locations, questions, RETRIES, used)
+    async with locks[rid]:
+        room = await repo.get(rid)
+        if not room or not room["game"] or room["game"]["id"] != gid:
+            return
+        g = room["game"]
+        g.update(locations=locations, questions=questions, refilling=False, error=error)
+        if not error:
+            g["state"] = "READY"
+            # Later games in this room must not repeat a location.
+            room.setdefault("spy_locations", []).extend(locations)
+        await persist(room)
+
+
 def launch(room, force=False):
     rid, g = room["id"], room["game"]
+    if spy.is_spy(g):
+        if g["state"] == "GENERATING" and g["refilling"] and (rid not in tasks or tasks[rid].done()):
+            tasks[rid] = asyncio.create_task(spy_generation(rid, g["id"], g["config"],
+                                                        list(g["locations"]), list(g["questions"]),
+                                                        list(room.get("spy_locations", []))))
+        return
     if not g or g["state"] == "GAME_FINISHED" or (rid in tasks and not tasks[rid].done()):
         return
     if g["refilling"] or (not g["error"] and len(g["queue"]) < THRESHOLD) or force:
@@ -254,6 +286,12 @@ def command(room, pid, msg):
         else:
             room["players"].remove(p)
         return "leave"
+    if spy.is_spy(g) and isinstance(action, str) and action.startswith("spy"):
+        spy.command(room, pid, msg)
+        return
+    if spy.is_spy(g):
+        e.require(action in ("close", "password", "transfer", "retry", "cancel", "lobby"),
+                  "Ta akcja nie jest dostępna w grze Szpieg")
     if action == "resolve":
         e.require(g and g["turn"] and (admin or g["turn"]["player"] == pid), "Not authorized")
         e.resolve(g, pid, msg.get("turnId"), msg.get("cardId"), msg.get("outcome"), msg.get("team"), now)
@@ -296,7 +334,9 @@ def command(room, pid, msg):
     elif action == "setup":
         e.require(not g, "Game already exists")
         try:
-            config = Config.model_validate(msg.get("config")).model_dump()
+            raw = msg.get("config")
+            schema = SpyConfig if isinstance(raw, dict) and raw.get("game_type") == "spy" else Config
+            config = schema.model_validate(raw).model_dump()
         except ValidationError:
             raise e.RuleError("Invalid game configuration")
         room["game"] = e.new_game(room, config)
@@ -380,7 +420,7 @@ async def websocket(ws: WebSocket, rid: str):
             known.add(rid)
             # Replace unused cards from older generation policies, preserving
             # the active card, attempts and scores on reconnect.
-            if g and g["state"] != "GAME_FINISHED" and g.get("card_policy") != e.card_policy(g["config"]):
+            if g and not spy.is_spy(g) and g["state"] != "GAME_FINISHED" and g.get("card_policy") != e.card_policy(g["config"]):
                 g.update(queue=[], card_policy=e.card_policy(g["config"]), error=None, refilling=True)
                 if g["state"] == "READY":
                     g["state"] = "GENERATING"
