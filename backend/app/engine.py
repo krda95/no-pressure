@@ -58,8 +58,9 @@ def player(room, pid):
 
 
 def plan(players, rounds):
-    queues = {t: [p["id"] for p in players if p["team"] == t and not p["waiting"] and p["connected"]] for t in TEAMS}
-    require(all(queues.values()), "Each team needs at least one connected player")
+    # A locked phone looks disconnected, so connection status must not cost anyone their turns.
+    queues = {t: [p["id"] for p in players if p["team"] == t and not p["waiting"]] for t in TEAMS}
+    require(all(queues.values()), "Każda drużyna musi mieć przynajmniej jednego gracza")
     for q in queues.values():
         random.shuffle(q)
     teams = list(TEAMS)

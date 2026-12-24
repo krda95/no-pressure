@@ -282,7 +282,7 @@ def command(room, pid, msg):
         if g:
             if g["state"] == "TURN_ACTIVE" and g["turn"]["player"] == pid:
                 e.pause(g, now)
-            p["connected"] = False
+            p.update(connected=False, left=True)
         else:
             room["players"].remove(p)
         return "leave"
@@ -383,6 +383,8 @@ def command(room, pid, msg):
                 task.cancel()
             room["games"].append(g)
             room["game"] = None
+            # Unlike a lost connection, leaving is final: free the place before the next game.
+            room["players"] = [member for member in room["players"] if not member.get("left")]
             for member in room["players"]:
                 member["waiting"] = False
         else:

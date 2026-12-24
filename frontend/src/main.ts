@@ -46,6 +46,7 @@ class App implements OnInit, OnDestroy {
     if(['READY','BETWEEN_TURNS'].includes(g.state))return g.next?.player===me;
     return ['TURN_ACTIVE','TURN_PAUSED'].includes(g.state)&&g.turn?.player===me;
   });
+  nextOffline=computed(()=>this.room()?.players.find(p=>p.id===this.game()?.next?.player)?.connected===false);
   playing=computed(()=>['TURN_ACTIVE','TURN_PAUSED'].includes(this.game()?.state??''));
   // Live rounds use the slim header so the card and controls fit on a phone.
   compact=computed(()=>this.playing()||this.game()?.state==='ROUND_ACTIVE');
@@ -234,17 +235,17 @@ class App implements OnInit, OnDestroy {
   outcomeLabel(value:string){return ({correct:'Zgadnięte',skip:'Pominięte',violation:'Naruszenie',unresolved:'Nierozstrzygnięte',corrected:'Skorygowane'} as Record<string,string>)[value]??'Nieznany wynik';}
   gameName(config:Config){return config.game_type==='spy'?'Szpieg':config.game_type==='letter'?'Gra na P':'Taboo';}
   myTeam(){return this.room()?.players.find(p=>p.id===this.room()?.me)?.team??'neutral';}
-  spyCount(team:Team){return this.room()?.players.filter(p=>p.team===team&&p.connected&&!p.waiting&&(this.config.admin_playing||p.id!==this.room()?.admin)).length??0;}
+  spyCount(team:Team){return this.room()?.players.filter(p=>p.team===team&&!p.waiting&&(this.config.admin_playing||p.id!==this.room()?.admin)).length??0;}
   // Names the first thing to fix, or returns an empty string when the setup is valid.
   spyProblem(){
     const c=this.config,count={yellow:this.spyCount('yellow'),red:this.spyCount('red')},total=count.yellow+count.red;
     const host=this.room()?.players.find(p=>p.id===this.room()?.admin);
     if(!Number.isInteger(c.rounds)||c.rounds<1||c.rounds>20)return 'Ustaw od 1 do 20 rund.';
     if(c.admin_playing&&host?.team==='neutral')return 'Aby grać, przejdź do drużyny w zakładce Gracze albo wybierz „Tylko prowadzę”.';
-    if(total<4)return `Potrzeba co najmniej 4 połączonych graczy. Teraz: ${total}.`;
+    if(total<4)return `Potrzeba co najmniej 4 graczy. Teraz: ${total}.`;
     if(total>20)return `Może grać najwyżej 20 osób. Teraz: ${total}.`;
     for(const [team,spies] of [['yellow',c.yellow_spies??0],['red',c.red_spies??0]] as [Team,number][]){
-      if(!count[team])return `${this.label(team)} nie mają żadnego połączonego gracza.`;
+      if(!count[team])return `${this.label(team)} nie mają żadnego gracza.`;
       if(spies>=count[team])return `${this.label(team)}: szpiegów może być najwyżej ${count[team]-1}, bo potrzebny jest też zwykły gracz.`;
     }
     if(!c.yellow_spies&&!c.red_spies)return 'Wybierz co najmniej jednego szpiega.';
@@ -254,7 +255,7 @@ class App implements OnInit, OnDestroy {
   spyFields(){return [
     {key:'rounds' as const,label:'Liczba rund',hint:'Każda runda to inna lokalizacja i nowe role.',min:1,max:20},
     ...this.teams.map(team=>({key:team==='yellow'?'yellow_spies' as const:'red_spies' as const,label:`Szpiedzy · ${this.label(team)}`,
-      hint:`Połączeni gracze: ${this.spyCount(team)}`,min:0,max:Math.max(0,this.spyCount(team)-1)}))
+      hint:`Gracze: ${this.spyCount(team)}`,min:0,max:Math.max(0,this.spyCount(team)-1)}))
   ];}
   spyStep(key:'rounds'|'yellow_spies'|'red_spies',value:number){this.config[key]=value;}
   spyAction(action:string,fields:Record<string,unknown>={}){

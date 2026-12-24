@@ -59,6 +59,8 @@ Each attempt is split into parallel requests of at most 15 cards, generated and 
 
 ## Turns and scoring
 
+The turn plan is fixed at setup and rotates through every non-waiting team member, including anyone temporarily disconnected (for example with a locked phone). An unavailable player's turn waits for them, or the administrator skips it. Players who explicitly leave during a game are removed when everyone returns to the lobby.
+
 Scores sum every card: correct +1, skip/violation −1, unresolved 0. Five correct against three gives 5:3 before penalties. Current-turn points appear live in both game and room totals, can be corrected during review, and are not counted twice on confirmation.
 
 The scheduled player or administrator can start a turn by holding the start button for at least one second (mouse, touch, Space or Enter). Releasing early or moving more than 12 pixels outside the button, hiding the page, switching room tabs, losing connection or changing the scheduled turn cancels the hold. The server checks permissions and the planned turn ID, rejects duplicate starts, and requires the scheduled player and administrator to be connected. Other administrator controls remain restricted.
@@ -79,7 +81,7 @@ Manual acceptance remains pending: play with P and another letter, verify privat
 
 ## Szpieg (Spy)
 
-Implemented on 2026-12-24 from the supplied [MVP requirements](../SPY_SPECIFICATION.md). Choose **Szpieg** directly or draw it on the wheel. Configure 1–20 rounds, spies per team (default one each), administrator participation and Polish/English content. Setup counts only connected, non-waiting team members, excluding the non-playing administrator. Require 4–20 participants, at least one regular player per team and at least one spy overall; zero spies in one team is allowed. A playing administrator must belong to a team.
+Implemented on 2026-12-24 from the supplied [MVP requirements](../SPY_SPECIFICATION.md). Choose **Szpieg** directly or draw it on the wheel. Configure 1–20 rounds, spies per team (default one each), administrator participation and Polish/English content. Setup counts all non-waiting team members, excluding the non-playing administrator. Require 4–20 participants, at least one regular player per team and at least one spy overall; zero spies in one team is allowed. A playing administrator must belong to a team.
 
 AI proposes a pool of about 40 locations, from which one unique location per round is drawn at random; locations used by earlier games in the room are excluded. It also prepares a shared pool of 20 universal questions before play, using the existing structured provider. Location names can contain multiple words. Questions are generated in a separate, parallel request that receives no locations. Generation has bounded retries, preserves accepted content on retry, and never runs during rounds. Text language and question universality rely on prompt instructions; this path does not use the Taboo card reviewer.
 

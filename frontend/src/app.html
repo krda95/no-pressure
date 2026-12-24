@@ -144,7 +144,7 @@
       @if(g.state==='GENERATING'){
         <div class="center"><h1>{{g.error?'Nie udało się wygenerować kart':'Trwa generowanie haseł'}}</h1><p>AI przygotowuje zestaw unikalnych haseł.</p>@if(g.error&&admin()){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
       } @else if(g.state==='READY'||g.state==='BETWEEN_TURNS'){
-        <div class="center"><span class="team-chip" [class]="g.next?.team">{{label(g.next?.team??'')}}</span><h1>{{name(g.next?.player??'')}}</h1>@if(!myTurn()){<p>Następny gracz opisuje hasła.</p>}
+        <div class="center"><span class="team-chip" [class]="g.next?.team">{{label(g.next?.team??'')}}</span><h1>{{name(g.next?.player??'')}}</h1>@if(nextOffline()){<p role="status">Telefon tej osoby jest rozłączony. Niech odblokuje ekran i otworzy grę@if(admin()){, albo pomiń tę turę}.</p>}@else if(!myTurn()){<p>Następny gracz opisuje hasła.</p>}
           @if(admin()||g.next?.player===r.me){<div class="turn-start">
             <app-hold-button [label]="g.cardsRemaining===0?'Czekamy na karty…':g.next?.player===r.me?'Rozpocznij swoją turę':'Rozpocznij turę'" [disabled]="g.cardsRemaining===0||!connected()||roomTab!=='main'" [contextKey]="g.id+':'+g.next?.id+':'+g.next?.player" (held)="startTurn($event)"/>
             @if(admin()){<button class="secondary" title="Pomiń niedostępnego gracza" aria-label="Pomiń gracza, jeśli jest niedostępny" (click)="send('skipPlayer')">Pomiń gracza</button>}

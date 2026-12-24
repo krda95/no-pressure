@@ -10,10 +10,10 @@ def is_spy(game):
 
 
 def participants(room, config):
-    players = [p for p in room["players"] if p["connected"] and not p["waiting"]
+    players = [p for p in room["players"] if not p["waiting"]
                and p["team"] in e.TEAMS and (config["admin_playing"] or p["id"] != room["admin"])]
     e.require(not config["admin_playing"] or any(p["id"] == room["admin"] for p in players),
-              "Grający administrator musi być połączony i należeć do drużyny")
+              "Grający administrator musi należeć do drużyny")
     e.require(4 <= len(players) <= 20, "Szpieg wymaga od 4 do 20 aktywnych graczy")
     e.require(config["yellow_spies"] + config["red_spies"] > 0, "W grze musi uczestniczyć przynajmniej jeden szpieg")
     for team in e.TEAMS:

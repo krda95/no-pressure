@@ -45,15 +45,14 @@ def test_spy_counts_and_participant_limits():
     # Zero in one team is allowed, but both teams still need regular players.
     assert spy.new_game(r, config | {"yellow_spies": 0})
     for p in r["players"][2:]:
-        p["connected"] = False
+        p["waiting"] = True
     with pytest.raises(e.RuleError, match="4"):
         spy.new_game(r, config)
 
 
-def test_nonplaying_host_waiting_neutral_and_disconnected_are_excluded():
+def test_nonplaying_host_waiting_and_neutral_are_excluded():
     r = room(False)
-    extras = [dict(id="waiting", nickname="w", team="yellow", connected=True, waiting=True),
-              dict(id="offline", nickname="o", team="red", connected=False, waiting=False)]
+    extras = [dict(id="waiting", nickname="w", team="yellow", connected=True, waiting=True)]
     r["players"].extend(extras)
     g = spy.new_game(r, r["game"]["config"])
     assert {p["id"] for p in g["participants"]} == {"y1", "y2", "r1", "r2"}
