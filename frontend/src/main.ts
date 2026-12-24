@@ -122,6 +122,9 @@ class App implements OnInit, OnDestroy {
       if(msg.type==='state'){
         this.offset=msg.room.serverTime-Date.now()/1000;this.now.set(Date.now()/1000);
         const previousGameId=this.room()?.game?.id;
+        const stage=this.gameStage(msg.room.game);
+        // Bring everyone back when play moves on: it may be their turn or a new secret card.
+        if(stage&&stage!==this.gameStage(this.game())&&this.roomTab!=='main'){this.roomTab='main';scrollTo(0,0);}
         this.room.set(msg.room);this.connected.set(true);
         if(msg.room.game?.id!==previousGameId||msg.room.admin!==msg.room.me)this.closeRoomSettings();
         if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
@@ -133,6 +136,12 @@ class App implements OnInit, OnDestroy {
       this.connected.set(false);
       if(this.session()&&!this.destroyed)this.reconnect=setTimeout(()=>this.connect(),1200);
     };
+  }
+  // Identifies the current step of play. Scores, players and pauses do not change it.
+  private gameStage(g:Game|null){
+    if(!g||g.state==='TURN_PAUSED')return '';
+    const between=['READY','BETWEEN_TURNS'].includes(g.state);
+    return [g.id,g.state,between?g.next?.id+':'+g.next?.player:g.turn?.id,g.roundId].join('|');
   }
   reset(message=''){
     const ws=this.ws;this.ws=undefined;ws?.close();clearTimeout(this.reconnect);
