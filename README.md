@@ -1,104 +1,105 @@
-# No Pressure — Milestones A + B
+# No Pressure
 
-Mobile-first, two-team party games: Taboo (Forbidden Words), Gra na P (Letter Game) and Szpieg (Spy). Angular 22, FastAPI, Redis, Docker Compose. Taboo and Letter Game share a turn lifecycle; Spy uses simultaneous, manually moderated rounds. All games share rooms and cumulative team scores.
+**Imprezowe gry słowne na jeden wieczór, dwie drużyny i telefony, które już macie w kieszeni.**
 
-## Run locally
+Jedna osoba uruchamia grę na komputerze, reszta skanuje kod QR i gra w przeglądarce. Bez instalowania aplikacji i zakładania kont. Hasła wymyśla na bieżąco AI, więc talia się nie kończy.
 
-Prerequisite: Docker Desktop running. Copy the environment template and enter your OpenAI API key in the local backend environment file:
+![Ekran startowy, karta Taboo i karta szpiega na trzech telefonach](docs/screenshots/hero.jpg)
+
+## W co można zagrać
+
+| Gra | O co chodzi | Ile osób |
+|---|---|---|
+| **Taboo** | Opisz hasło, nie używając trzech zakazanych słów. | od 2, najlepiej 4+ |
+| **Gra na P** | Opisz hasło, używając tylko słów na wybraną literę. | od 2, najlepiej 4+ |
+| **Szpieg** | Wszyscy znają miejsce, tylko szpiedzy udają. Znajdźcie ich. | od 4 |
+
+W pokoju zmieści się do 20 osób. Punkty drużyn sumują się przez cały wieczór, także między różnymi grami.
+
+### Taboo
+
+Masz hasło, trzy zakazane słowa i uciekający czas. Drużyna zgaduje, a Ty zaliczasz kolejne karty.
+
+<p>
+  <img src="docs/screenshots/taboo-karta.png" width="30%" alt="Karta z hasłem Film i zakazanymi słowami: kamera, scena, aktor">
+  <img src="docs/screenshots/taboo-zgadujacy.png" width="30%" alt="Ekran osoby zgadującej, bez hasła">
+  <img src="docs/screenshots/taboo-podsumowanie.png" width="30%" alt="Podsumowanie tury z listą haseł i punktami">
+</p>
+
+- Zgadnięte hasło: **+1**. Pominięcie albo użycie zakazanego słowa: **−1**.
+- Może zgadywać tylko Twoja drużyna albo wszyscy naraz, kto pierwszy.
+- Po turze prowadzący może poprawić punkty, jeśli była kłótnia.
+
+### Gra na P
+
+<img src="docs/screenshots/gra-na-p.png" width="30%" align="right" alt="Karta z hasłem Słoń i poleceniem: opisuj słowami na P">
+
+„Potężny, powolny, posiada…” Każde słowo opisu musi zaczynać się na **P** albo na inną literę, którą wybierzecie. Dotyczy to też spójników i przyimków.
+
+- Zgadujący mówią, co chcą. Ograniczenie ma tylko osoba opisująca.
+- Bez gestów, odgłosów i odmieniania hasła.
+- Punkty liczy się tak jak w Taboo.
+
+<br clear="both">
+
+### Szpieg
+
+Każdy dostaje tajną kartę. Większość widzi na niej to samo miejsce, a szpiedzy tylko informację, że są szpiegami. Zadawajcie sobie pytania i sprawdźcie, kto kręci.
+
+<p>
+  <img src="docs/screenshots/szpieg-zakryta.png" width="30%" alt="Zakryta karta gracza">
+  <img src="docs/screenshots/szpieg-rola.png" width="30%" alt="Odsłonięta karta z napisem Jesteś szpiegiem">
+  <img src="docs/screenshots/szpieg-podsumowanie.png" width="30%" alt="Podsumowanie rundy z ujawnionym miejscem i rolami">
+</p>
+
+- Kartę odsłaniasz, **przytrzymując ją palcem**. Pilnuj, kto patrzy.
+- Trafne wskazanie szpiega: **+2**. Pudło: **−1**.
+- Szpieg w każdej chwili może zgadywać miejsce. Trafi: **+3** i koniec rundy. Nie trafi: **−1** i odpada z rundy.
+- Prowadzący ma pod ręką 20 pytań, gdy skończą się pomysły.
+
+## Jak zacząć grać
+
+1. **Utwórz pokój**, podaj pseudonim i wymyśl hasło pokoju.
+2. **Zaproś graczy** kodem QR lub linkiem. Każdy wpisuje hasło i wybiera drużynę.
+3. **Wybierzcie grę** albo zakręćcie kołem i niech los zdecyduje.
+
+<p>
+  <img src="docs/screenshots/zaproszenie.png" width="30%" alt="Kod QR z zaproszeniem do pokoju">
+  <img src="docs/screenshots/druzyny.png" width="30%" alt="Lista graczy w drużynach Żółtych i Czerwonych">
+  <img src="docs/screenshots/kolo-losowania.png" width="30%" alt="Koło losujące grę">
+</p>
+
+## Uruchomienie
+
+Wystarczy jeden komputer (macOS lub Linux) w tej samej sieci Wi-Fi co telefony. Potrzebujesz:
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), włączonego przed startem,
+- [klucza API OpenAI](https://platform.openai.com/api-keys), bo to AI wymyśla hasła. Korzystanie z API jest płatne według cennika OpenAI.
+
 ```sh
+git clone https://github.com/krda95/no-pressure.git
+cd no-pressure
 cp .env.example .env
-# Edit .env and set OPENAI_API_KEY
+```
+
+Otwórz plik `.env`, wklej klucz po `OPENAI_API_KEY=` i uruchom:
+
+```sh
 ./start.sh
 ```
-Open http://localhost:8080 on the laptop. `./start.sh` detects the host's LAN IP on macOS/Linux and uses it in room invite links, even when the laptop opens the app through localhost. Phones must use the same Wi-Fi. Restart with `./start.sh` after changing networks. Allow incoming connections to Docker in the local firewall if needed.
 
-You can override detection with `LAN_IP=192.168.1.10 ./start.sh`, or set `PUBLIC_ORIGIN=http://192.168.1.10:8080` in `.env` for a fixed invite address (also works with plain `docker compose up --build`). The script respects `PORT` from `.env`; a fixed `PUBLIC_ORIGIN` must include the matching port. Without either setting or the startup script, invite links use the browser's current address. For background mode use `./start.sh -d`; stop with `docker compose down`.
+Gra działa pod adresem **http://localhost:8080**. Zatrzymasz ją skrótem `Ctrl+C`.
 
-Create a room, choose a team as admin, then use the invite link/room ID and password from the second device. Start Forbidden Words with e.g. 2 rounds, 15 seconds per turn, then confirm each review. AI generation requires an API key with access to the configured model; there is no static fallback.
+## Gdy coś nie działa
 
-In the lobby, **Zaproś graczy** opens the share popover with a **Kopiuj** button and a locally generated QR code for the same LAN invitation. Scan it with a phone camera on the same Wi-Fi, then enter the room password and nickname. The QR contains only the invitation URL, without passwords or session credentials.
+- **Telefon nie otwiera linku.** Sprawdź, czy jest w tym samym Wi-Fi co komputer i czy zapora nie blokuje Dockera. Sieci dla gości często nie pozwalają urządzeniom się widzieć.
+- **Zmieniliście sieć Wi-Fi.** Uruchom `./start.sh` ponownie, żeby odświeżyć adres w zaproszeniach.
+- **Hasła się nie generują.** Sprawdź klucz w `.env` i środki na koncie OpenAI, uruchom grę ponownie i utwórz nowy pokój.
+- **Ktoś odświeżył stronę.** Nic nie szkodzi, wróci do gry w tym samym miejscu.
+- **Pokój zniknął.** Pokoje znikają po godzinie bez aktywności, a wyniki nie są zapisywane na stałe.
 
-The share icon beside the room number opens a compact popover with a copyable invite link and QR in every room view, including during a game. It closes on outside click or Escape and is mutually exclusive with room settings. People joining during a game wait as spectators until the next game. In the setup wizard, neutral tertiary **Anuluj** is the leftmost action, followed by secondary **Wstecz** and primary **Dalej** (final step: **Rozpocznij grę**). The footer stays horizontal, including on phones. Create/join forms use the same footer with secondary **Wstecz** below the fields. Tertiary actions are underlined; hovering with a mouse removes the underline. Categories, difficulties, outcomes and connection labels are displayed in Polish while internal API values stay unchanged.
+Gra jest przeznaczona do sieci domowej. Nie wystawiaj jej do publicznego internetu.
 
-Use the **Lobby / Gracze / Wyniki** tabs to switch between room activity, participant management and completed-game results. The participant roster lives only in **Gracze**, including during a game; before play the administrator can move/remove players there. During a game the first tab becomes **Gra**. Arrow keys, Home and End move between tabs. The administrator's rarely used room settings are tucked into the gear button beside the tabs; the password form and **Zakończ pokój** are grouped there, apart from the next-game setup. Settings remain accessible during a game; closing the room still requires confirmation. The menu closes on outside click or Escape.
+## Dla deweloperów
 
-The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P**, **Szpieg**, **Rewolwer · wkrótce**, or **Losuj grę**. Random selection opens a wheel with twelve alternating red/yellow sectors, radial labels, a gold rim and hub, and a top pointer. Each game occupies three sectors, preserving equal chances; the selected sector stops under the pointer. Taboo and Gra na P open the shared setup wizard. Szpieg opens its own round/role configuration. Rewolwer displays its unavailable status and cannot start. They remain in the draw, so the administrator can choose an available game or spin again. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen.
-
-Cards pass structural checks and an independent AI language/quality review before use. Polish games require Polish targets and clues, allowing genuine proper names and established Polish movie titles. Generation requests surplus candidates and excludes rejected suggestions on subsequent bounded attempts. Both generation prompts ask for semantically varied card order: separate closely related targets such as kot/pies with several different subtopics, and alternate subgroups within narrow categories. This is prompt guidance for newly generated cards; existing queues are preserved, and it is not a deterministic semantic-adjacency filter. The language reviewer is probabilistic; occasional classification mistakes remain possible. This extra review uses an additional API call per candidate batch.
-
-The queue targets 30 cards by default and may start with at least 15 accepted cards after bounded attempts. Partial refills preserve progress and play continues with available cards. Existing unused cards from before the language-review update are discarded on reconnect; scores, history and the current active card are preserved.
-
-Scores sum every card: correct +1, skip/violation −1, unresolved 0. Five correct against three gives 5:3 before penalties. Current-turn points appear live in both game and room totals, can be corrected during review, and are not counted twice on confirmation.
-
-The scheduled player or administrator can start a turn by holding the start button for at least one second (mouse, touch, Space or Enter). Releasing early or moving more than 12 pixels outside the button, hiding the page, switching room tabs, losing connection or changing the scheduled turn cancels the hold. The server checks permissions and the planned turn ID, rejects duplicate starts, and requires the scheduled player and administrator to be connected. Other administrator controls remain restricted.
-
-**Podejrzyj kartę** reveals the active card to the administrator. The describing player sees an eye icon while that card is revealed; it resets on a new card, pause, turn end or administrator transfer. Other players receive only the reveal indicator, never the secret card.
-
-Between turns (including before the first turn), the administrator can choose **Zakończ grę** in the gear menu; during a turn it is disabled. A confirmation dialog shows the current game score and number of completed turns. Confirming saves the summary once, keeps cumulative points, cancels background refill, admits waiting spectators to the lobby and returns everyone there. **Wyniki** marks the game as ended early and lists only completed turns; unplayed turns add no points. Only the administrator can finish, and stale game/turn requests or attempts during an active, paused or unreviewed turn are rejected.
-
-## Testing
-
-To diagnose card generation, run `docker compose logs -f --tail 100 backend` and click **Ponów** in the game. Logs show requested, returned and valid card counts for each attempt, plus API exception types and HTTP status codes. Provider exception text is omitted because it can contain credentials. Accepted cards are preserved when a batch is incomplete; retry generates only the remaining cards.
-
-```sh
-docker compose run --rm backend python -m pytest -q
-```
-
-Pure unit tests cover turn ordering, score correction, stale card resolution, pause/timeout, card privacy and AI card validation. No integration or automated E2E tests.
-
-Manual acceptance still required:
-- 1v1 create/join including incorrect password; verify invite and refresh/reconnect.
-- Start 2 rounds; inspect role-specific views, correct/skip/violation/timeout; correct an outcome at review.
-- Both guessing modes, score penalties, pause/reconnect, admin reveal and reveal reset.
-- Game summary and cumulative score after starting a second game.
-- Invalid AI key/retry, refill failure, inactivity expiry (set a short TTL in .env and restart).
-- Admin transfer, neutral host, removal, waiting spectators, and room closure.
-- More than two devices and concurrent rooms are not yet manually verified.
-
-The scheduled player sees a prominent **Teraz Twoja tura!** banner and team-colored game frame before starting. During play and pause only the frame remains, and the layout becomes compact with sticky scoring buttons so the word stays on screen. A dot on **Gra** also indicates their turn while viewing another tab. Other participants do not see this personal highlight. The game category remains visible below the game title, including custom categories; the top score cards simply say **Wynik**.
-
-## Interface conventions
-
-Use yellow primary buttons for the next/main action, neutral secondary buttons for back and supporting controls, and underlined tertiary buttons for auxiliary actions. Destructive tertiary actions use red text. Keep cancel/exit at the left of horizontal action footers, then back/skip, with the primary action on the right. Administrator and player menus share these button variants. Share, settings, close and reorder icons use a common 44-pixel control with visible keyboard focus. Preserve the green correct-answer and team-colored scoring controls. Form controls keep 16-pixel text to avoid focus zoom on phones.
-
-## Implementation notes
-
-Single FastAPI process: per-room asyncio lock serializes mutations, Redis stores compact JSON with TTL, and a background server clock ends turns. Browser sessions are scoped to a tab and survive refresh via sessionStorage. Room state is ephemeral; Redis persistence is disabled. LAN-only HTTP deployment — do not expose it to the public internet. Backend access is proxied through the frontend origin. The OpenAI API key never reaches the frontend. UI is Polish; card language configurable Polish or English.
-
-For local frontend editing, install dependencies in `frontend` with `npm install`. Docker installs its own dependencies inside the build image; it does not create local `node_modules`. Without the local install, the editor reports missing Angular imports and consequent type errors even when the Docker build passes. Verify locally with `npx tsc --noEmit -p tsconfig.json` and `npm run build` from `frontend`.
-
-Manual acceptance with explicit scenarios for both games is deferred until after the Letter Game implementation, as agreed on 2026-12-23. Taboo was played informally on 2026-12-22; that does not complete the acceptance checklist.
-
-## Verification status (development)
-
-- Fifty-three pytest cases passed inside the backend container after the Letter Game implementation, including letter validation, word-only cards, generation independent of the description letter, review schema, privacy/pause behavior and cumulative scores/corrections across both games, early-finish summaries, score preservation, authorization and stale-state rejection, plus the existing Taboo checks.
-- Docker builds and the local production Angular build passed. Local TypeScript checks passed.
-- Early-finish confirmation logic was checked: cancellation sends nothing, acceptance sends the captured game/next-turn IDs, and active-turn/non-admin attempts are blocked. Native browser and phone interaction still needs manual acceptance.
-- Hold-button timing was rechecked at 999/1000 ms, including one emission, captured turn context and reset after early release. Existing cancellation on pointer exit, keyboard auto-repeat, disable/context changes, hidden page and destruction remains in place. Native phone interaction still needs manual acceptance.
-- The QR SVG returned through the frontend proxy was decoded with macOS Vision and matched the LAN invite URL. A component-logic smoke check covered both wheel results, pointer alignment, preventing overlapping draws, coming-soon guards, cancellation and reduced motion. Browser visual verification was unavailable in the agent environment.
-- Compose configuration parsed successfully and the containers started. The options endpoint through the frontend proxy returned the detected LAN invite address.
-- Live API checks accepted Polish words/proper names and rejected untranslated titles, truncated names and English clues. A 30-card Polish Movies batch completed with 143 prior target exclusions (four bounded attempts, approximately 86 seconds); this is a single diagnostic run, not a latency or reliability guarantee.
-- Multiplayer from separate devices still requires manual verification.
-
-## Gra na P (Letter Game)
-
-Select **Gra na P** directly or draw it on the wheel. The shared wizard adds a description letter (default **P**, editable for the whole game). Accept one Latin or Polish letter, normalize lowercase to uppercase, and keep Polish diacritics distinct (Ł differs from L). Cards show only the target and a letter reminder; guesses have no letter restriction. Every word in the description, including conjunctions and prepositions, must begin with the chosen letter. Do not say the target, its inflections or obvious derivatives; gestures and imitated sounds are prohibited. Players judge violations manually using the existing controls.
-
-AI generation requests diverse single-word targets without receiving the description letter, so targets may begin with any letter. Unused Letter Game cards from the previous generation policy are replaced on reconnect, preserving the active card and scores. The existing independent review checks language and target correctness only; it does not assess describability. There are no generated hints or forbidden words. Both games share room-level target exclusions, retries/refills, private views, pause/reconnect, review corrections and cumulative scores. Completed-game results include the game name and Letter Game letter. Existing room records without a game type are treated as Taboo.
-
-Manual acceptance remains pending: play with P and another letter, verify private/admin views, pause/reconnect and review, then play Taboo and Gra na P sequentially in one room and check cumulative scores and target exclusions.
-
-
-## Szpieg (Spy)
-
-Implemented on 2026-12-24 from the supplied [MVP requirements](SPY_SPECIFICATION.md). Choose **Szpieg** directly or draw it on the wheel. Configure 1–20 rounds, spies per team (default one each), administrator participation and Polish/English content. Setup counts only connected, non-waiting team members, excluding the non-playing administrator. Require 4–20 participants, at least one regular player per team and at least one spy overall; zero spies in one team is allowed. A playing administrator must belong to a team.
-
-AI proposes a pool of about 40 locations, from which one unique location per round is drawn at random; locations used by earlier games in the room are excluded. It also prepares a shared pool of 20 universal questions before play, using the existing structured provider. Location names can contain multiple words. Questions are generated in a separate, parallel request that receives no locations. Generation has bounded retries, preserves accepted content on retry, and never runs during rounds. Text language and question universality rely on prompt instructions; this path does not use the Taboo card reviewer.
-
-The administrator starts each round. Roles are drawn afresh per team and remain unchanged on reconnect, regardless of connection status after setup. Private cards are covered by default and look identical for every role; hold the card to reveal the location or **Jesteś szpiegiem**. Players also see their participation status and the team scores. Eliminated players wait for the next round and automatically return then. Waiting spectators participate in the next game. No timer, digital accusations, answer input or voting.
-
-The administrator sees their own card when playing, a roster without roles, elimination/restore buttons, −1/+2/+3 scoring controls with **Cofnij** for the last change, a collapsible list of all questions, and **Zakończ rundę** fixed at the bottom. Scoring ignores an accidental double tap. The latest round can still be corrected from its summary, and **Zakończ grę** in room settings ends the game early while keeping its points; both are administrator-only. Award points and resolve accusations/guesses verbally. Scoring and elimination never end a round automatically: the administrator ends it after a correct location guess, elimination of all spies or their own decision. End-round confirmation reveals the location, roles, eliminated players and round points to everyone. **Następna runda** resets eliminations and draws roles again. Ending the last round shows the winner and completed round count; returning to the lobby archives results and keeps room totals. Existing administration transfer remains available; it changes moderation permissions without redrawing roles.
-
-Spy mutations use the existing room lock, authorization, Redis persistence and inactivity expiry, with game/round IDs to reject stale controls. Snapshots omit future locations and other active roles, including for a playing administrator. There is no secret-preview action for Spy.
-
-Validation: 89 backend unit cases passed (including existing games and the added Spy cases), and both Docker builds passed. A five-player game was also played in headless Chrome at a phone viewport with live Polish content. Manual acceptance remains pending: use at least four players, check both administrator modes, privacy on separate devices, scoring/corrections, elimination/restore, reconnect, all round summaries and a subsequent Taboo/Letter game in the same room. Live AI generation in Polish and English still needs manual acceptance.
+Konfiguracja, testy, architektura i szczegóły działania są w [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
