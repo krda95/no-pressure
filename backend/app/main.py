@@ -95,9 +95,29 @@ async def persist(room, activity=False):
     return False
 
 
+def add_cards(room, cards):
+    g = room["game"]
+    room["generated"].extend(normalize(c["word"]) for c in cards)
+    g["queue"].extend(cards)
+    if g["state"] == "GENERATING" and len(g["queue"]) >= START_CARDS:
+        g["state"] = "READY"
+
+
 async def generation(rid, gid, config, excluded, count):
+    published = 0
+
+    async def publish(cards):
+        # Let the game start on the first usable cards; the rest arrive in the background.
+        nonlocal published
+        async with locks[rid]:
+            room = await repo.get(rid)
+            if room and room["game"] and room["game"]["id"] == gid:
+                add_cards(room, cards)
+                published += len(cards)
+                await persist(room)
+
     try:
-        cards = await generate_batch(OpenAIProvider(config.get("game_type", "taboo")), config, excluded, count, RETRIES)
+        cards = await generate_batch(OpenAIProvider(config.get("game_type", "taboo")), config, excluded, count, RETRIES, publish)
         error = None
     except IncompleteBatch as exc:
         cards = exc.cards
@@ -114,11 +134,7 @@ async def generation(rid, gid, config, excluded, count):
         g = room["game"]
         g["refilling"] = False
         g["error"] = error
-        if cards:
-            room["generated"].extend(normalize(c["word"]) for c in cards)
-            g["queue"].extend(cards)
-        if g["state"] == "GENERATING" and len(g["queue"]) >= START_CARDS:
-            g["state"] = "READY"
+        add_cards(room, cards[published:])
         # A partial refill with usable cards is progress, not a blocking failure.
         # Subsequent game commands top up the queue again when necessary.
         if cards and g["state"] != "GENERATING":

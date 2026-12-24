@@ -3,6 +3,7 @@ import json
 import logging
 import math
 import os
+import time
 import unicodedata
 from pathlib import Path
 from typing import Protocol
@@ -135,53 +136,94 @@ class IncompleteBatch(RuntimeError):
         self.last_error = last_error
 
 
-async def generate_batch(provider, config, excluded, count, retries):
+# Response time grows with output length, so a batch is split into short parallel requests.
+CHUNK_SIZE = 15
+
+
+async def generate_chunk(provider, config, prompt, reserved, proposed):
+    raw = await provider.generate(prompt)
+    rejected = Counter()
+    candidates = validate_cards(raw, reserved | proposed, rejected, config.get("game_type", "taboo"))
+    # Claim words before the review so parallel chunks do not review them again,
+    # and so the next attempt explores fresh words.
+    claimed = {normalize(c["word"]) for c in raw
+               if isinstance(c, dict) and isinstance(c.get("word"), str)} - proposed
+    proposed |= claimed
+    try:
+        return await reviewed_cards(provider, candidates, config, rejected), len(raw), rejected
+    except Exception:
+        proposed -= claimed
+        raise
+
+
+async def generate_batch(provider, config, excluded, count, retries, on_cards=None):
+    """Return count cards; on_cards receives accepted cards as soon as each chunk is ready."""
     if count <= 0:
         return []
     collected = []
     reserved = {normalize(w) for w in excluded}
-    rejected_targets = set()
+    proposed = set()
     last_error = None
     errors = 0
+    template = "letter.txt" if config.get("game_type") == "letter" else "forbidden_words.txt"
     # Quality retries are separate from transport failures, and remain bounded.
     attempts = max(1, retries) + 3
     for attempt in range(1, attempts + 1):
+        started = time.monotonic()
         remaining = count - len(collected)
         requested = min(45, remaining + max(5, math.ceil(remaining * .5)))
-        game_type = config.get("game_type", "taboo")
-        template = "letter.txt" if game_type == "letter" else "forbidden_words.txt"
-        prompt = (CONFIG / template).read_text().format(
-            count=requested, language=config["language"], category=json.dumps(config["category"]),
-            difficulty=config["difficulty"],
-            excluded=json.dumps(sorted(reserved | rejected_targets), ensure_ascii=False))
+        chunks = math.ceil(requested / CHUNK_SIZE)
+        exclusions = json.dumps(sorted(reserved | proposed), ensure_ascii=False)
+        jobs = []
+        for i in range(chunks):
+            prompt = (CONFIG / template).read_text().format(
+                count=requested // chunks + (i < requested % chunks), language=config["language"],
+                category=json.dumps(config["category"]), difficulty=config["difficulty"], excluded=exclusions)
+            jobs.append(asyncio.create_task(generate_chunk(provider, config, prompt, reserved, proposed)))
+        failures = []
+        returned = valid = 0
+        rejected = Counter()
         try:
-            raw = await provider.generate(prompt)
-            rejected = Counter()
-            candidates = validate_cards(raw, reserved | rejected_targets, rejected, game_type)
-            cards = await reviewed_cards(provider, candidates, config, rejected)
-            # Remember rejected proposals so the next attempt explores fresh words.
-            rejected_targets.update(normalize(c["word"]) for c in raw
-                                    if isinstance(c, dict) and isinstance(c.get("word"), str))
-        except Exception as exc:
-            last_error = type(exc).__name__
-            errors += 1
-            # Do not log exception text: provider errors can contain API keys.
-            logger.warning("Card generation attempt %d/%d failed: %s (HTTP %s)",
-                           attempt, attempts, last_error, getattr(exc, "status_code", None))
-            status = getattr(exc, "status_code", None)
-            if status in (400, 401, 403, 404) or getattr(exc, "code", None) == "insufficient_quota" or errors >= max(1, retries):
-                break
-            if status == 429 or status is not None and status >= 500 or last_error in ("APIConnectionError", "APITimeoutError"):
-                await asyncio.sleep(min(2 ** errors, 8))
+            for job in asyncio.as_completed(jobs):
+                try:
+                    cards, amount, reasons = await job
+                except Exception as exc:
+                    # Do not log exception text: provider errors can contain API keys.
+                    logger.warning("Card generation attempt %d/%d chunk failed after %.1fs: %s (HTTP %s)",
+                                   attempt, attempts, time.monotonic() - started, type(exc).__name__,
+                                   getattr(exc, "status_code", None))
+                    failures.append(exc)
+                    continue
+                returned += amount
+                valid += len(cards)
+                rejected += reasons
+                cards = cards[:count - len(collected)]
+                collected.extend(cards)
+                if cards and on_cards:
+                    await on_cards(cards)
+                if len(collected) == count:
+                    break
+        finally:
+            for job in jobs:
+                job.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
+        logger.info("Card generation attempt %d/%d: %.1fs chunks=%d failed=%d requested=%d returned=%d valid=%d collected=%d/%d rejected=%s",
+                    attempt, attempts, time.monotonic() - started, chunks, len(failures), requested, returned, valid,
+                    len(collected), count, dict(rejected))
+        if len(collected) == count:
+            return collected
+        if len(failures) < chunks:
+            last_error = None
             continue
-        last_error = None
-        logger.info("Card generation attempt %d/%d: requested=%d returned=%d valid=%d collected=%d/%d rejected=%s",
-                    attempt, attempts, requested, len(raw), len(cards), len(collected), count, dict(rejected))
-        for card in cards:
-            collected.append(card)
-            reserved.add(normalize(card["word"]))
-            if len(collected) == count:
-                return collected
+        # Only an attempt without any usable response consumes the error budget.
+        errors += 1
+        exc = failures[-1]
+        last_error = type(exc).__name__
+        status = getattr(exc, "status_code", None)
+        if status in (400, 401, 403, 404) or getattr(exc, "code", None) == "insufficient_quota" or errors >= max(1, retries):
+            break
+        if status == 429 or status is not None and status >= 500 or last_error in ("APIConnectionError", "APITimeoutError"):
+            await asyncio.sleep(min(2 ** errors, 8))
     logger.warning("Card generation incomplete: collected=%d/%d; last_error=%s",
                    len(collected), count, last_error)
     raise IncompleteBatch(collected, last_error)
