@@ -10,7 +10,8 @@ CONFIG = {"language": "pl", "category": "Movies", "difficulty": "Medium", "game_
 
 
 def word(n):
-    return "hasło" + "".join(chr(97 + int(d)) for d in str(n))
+    # Differ from the first letters on, so no two count as forms of one word.
+    return "".join(chr(97 + int(d)) for d in f"{n:04d}"[::-1]) + "hasło"
 
 
 class Provider:
@@ -128,3 +129,27 @@ def test_game_is_ready_before_the_whole_batch_finishes(monkeypatch):
     assert states[-1] == ("READY", 30, False)
     words = [c["word"] for c in room["game"]["queue"]]
     assert len(set(words)) == 30 and sorted(words) == sorted(room["generated"])
+
+
+def test_low_success_rate_makes_the_next_attempt_larger():
+    class MostlyRepeats(Provider):
+        requested = []
+
+        async def generate(self, prompt):
+            self.requested.append(int(re.search(r"Generate (\d+)", prompt)[1]))
+            cards = await super().generate(prompt)
+            return cards[:3] + [{"word": "dwa słowa"}] * (len(cards) - 3)
+
+    provider = MostlyRepeats()
+    cards = asyncio.run(generate_batch(provider, CONFIG, [], 20, 3))
+    assert len(cards) >= 20
+    first, second = provider.requested[:2], provider.requested[2:]
+    assert sum(first) == 30 and sum(second) > 45
+    assert max(provider.requested) <= 15
+
+
+def test_rooms_with_many_used_words_start_with_a_larger_request():
+    provider = Provider()
+    used = [f"{chr(97 + i % 26)}{chr(97 + i // 26)}użyte" for i in range(120)]
+    assert len(asyncio.run(generate_batch(provider, CONFIG, used, 30, 1))) >= 30
+    assert provider.words > 45

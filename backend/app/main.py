@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import random
 import time
@@ -112,6 +113,27 @@ def add_cards(room, cards):
     g["queue"].extend(cards)
     if g["state"] == "GENERATING" and len(g["queue"]) >= START_CARDS:
         g["state"] = "READY"
+
+
+def deck_key(config):
+    # Rooms created before the Letter Game have no game type.
+    return json.dumps([config.get("game_type", "taboo"), normalize(config.get("category", "")),
+                       config.get("difficulty"), config.get("language")])
+
+
+def keep_spares(room, g):
+    """Save cards nobody has seen; their words stay reserved, so throwing them away would waste both."""
+    if not spy.is_spy(g) and g["queue"] and not g.get("previewed"):
+        room.setdefault("spares", {}).setdefault(deck_key(g["config"]), []).extend(g["queue"])
+
+
+def use_spares(room):
+    g = room["game"]
+    if spy.is_spy(g):
+        return
+    g["queue"] = room.get("spares", {}).pop(deck_key(g["config"]), [])
+    if len(g["queue"]) >= START_CARDS:
+        g.update(state="READY", refilling=False)
 
 
 async def generation(rid, gid, config, excluded, count):
@@ -340,6 +362,7 @@ def command(room, pid, msg):
         except ValidationError:
             raise e.RuleError("Invalid game configuration")
         room["game"] = e.new_game(room, config)
+        use_spares(room)
     else:
         e.require(g, "No game")
         if action == "retry":
@@ -348,10 +371,12 @@ def command(room, pid, msg):
             g["error"] = None
         elif action == "cancel":
             e.require(g["state"] == "GENERATING" and not g["refilling"], "Cannot cancel now")
+            keep_spares(room, g)
             room["game"] = None
         elif action == "preview":
             e.require(g["state"] == "READY", "Preview is only available before play")
             g["preview"] = not g["preview"]
+            g["previewed"] = True
         elif action == "reveal":
             e.require(g["state"] == "TURN_ACTIVE" and g["turn"]["card"], "No active card")
             e.require(g["turn"]["id"] == msg.get("turnId") and g["turn"]["card"]["id"] == msg.get("cardId"), "Stale card or turn")
@@ -381,6 +406,7 @@ def command(room, pid, msg):
             task = tasks.pop(room["id"], None)
             if task and not task.done():
                 task.cancel()
+            keep_spares(room, g)
             room["games"].append(g)
             room["game"] = None
             # Unlike a lost connection, leaving is final: free the place before the next game.

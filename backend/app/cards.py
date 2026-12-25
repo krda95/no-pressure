@@ -52,6 +52,13 @@ class Review(BaseModel):
     decisions: list[Decision]
 
 
+def same_word(a, b):
+    """Treat close forms such as aktor/aktorka or scenariusz/scenariusze as one word."""
+    prefix = len(os.path.commonprefix((a, b)))
+    tails = len(a) - prefix, len(b) - prefix
+    return a == b or prefix >= 5 and sum(tails) <= 2 or prefix >= 7 and max(tails) <= 3
+
+
 def validate_cards(raw, excluded, rejected=None, game_type="taboo"):
     seen = {normalize(w) for w in excluded}
     rejected = rejected if rejected is not None else Counter()
@@ -66,7 +73,7 @@ def validate_cards(raw, excluded, rejected=None, game_type="taboo"):
         if not target or any(c.isspace() for c in target) or not any(c.isalpha() for c in target):
             rejected["invalid_target"] += 1
             continue
-        if target in seen:
+        if target in seen or any(same_word(target, word) for word in seen):
             rejected["duplicate"] += 1
             continue
         if game_type != "letter":
@@ -138,6 +145,9 @@ class IncompleteBatch(RuntimeError):
 
 # Response time grows with output length, so a batch is split into short parallel requests.
 CHUNK_SIZE = 15
+MAX_REQUESTED = 90
+# With this many words already used in the room, expect most proposals to be repeats.
+MANY_USED = 100
 
 
 async def generate_chunk(provider, config, prompt, reserved, proposed):
@@ -157,7 +167,7 @@ async def generate_chunk(provider, config, prompt, reserved, proposed):
 
 
 async def generate_batch(provider, config, excluded, count, retries, on_cards=None):
-    """Return count cards; on_cards receives accepted cards as soon as each chunk is ready."""
+    """Return at least count cards, keeping any reviewed surplus; on_cards receives accepted cards as soon as each chunk is ready."""
     if count <= 0:
         return []
     collected = []
@@ -165,13 +175,17 @@ async def generate_batch(provider, config, excluded, count, retries, on_cards=No
     proposed = set()
     last_error = None
     errors = 0
+    # Share of proposals expected to be usable; measured after each attempt.
+    success = 1 if len(reserved) < MANY_USED else .35
     template = "letter.txt" if config.get("game_type") == "letter" else "forbidden_words.txt"
     # Quality retries are separate from transport failures, and remain bounded.
     attempts = max(1, retries) + 3
     for attempt in range(1, attempts + 1):
         started = time.monotonic()
         remaining = count - len(collected)
+        # Ask for more when few proposals are usable, instead of many small slow attempts.
         requested = min(45, remaining + max(5, math.ceil(remaining * .5)))
+        requested = max(requested, min(MAX_REQUESTED, math.ceil(remaining / success)))
         chunks = math.ceil(requested / CHUNK_SIZE)
         exclusions = json.dumps(sorted(reserved | proposed), ensure_ascii=False)
         jobs = []
@@ -197,11 +211,10 @@ async def generate_batch(provider, config, excluded, count, retries, on_cards=No
                 returned += amount
                 valid += len(cards)
                 rejected += reasons
-                cards = cards[:count - len(collected)]
                 collected.extend(cards)
                 if cards and on_cards:
                     await on_cards(cards)
-                if len(collected) == count:
+                if len(collected) >= count:
                     break
         finally:
             for job in jobs:
@@ -210,8 +223,10 @@ async def generate_batch(provider, config, excluded, count, retries, on_cards=No
         logger.info("Card generation attempt %d/%d: %.1fs chunks=%d failed=%d requested=%d returned=%d valid=%d collected=%d/%d rejected=%s",
                     attempt, attempts, time.monotonic() - started, chunks, len(failures), requested, returned, valid,
                     len(collected), count, dict(rejected))
-        if len(collected) == count:
+        if len(collected) >= count:
             return collected
+        if returned:
+            success = min(1, max(.1, valid / returned))
         if len(failures) < chunks:
             last_error = None
             continue

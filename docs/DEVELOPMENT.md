@@ -55,7 +55,9 @@ Cards pass structural checks and an independent AI language/quality review befor
 
 The queue targets 30 cards by default and may start with at least 15 accepted cards after bounded attempts. Partial refills preserve progress and play continues with available cards. Existing unused cards from before the language-review update are discarded on reconnect; scores, history and the current active card are preserved.
 
-Each attempt is split into parallel requests of at most 15 cards, generated and reviewed independently. Accepted cards are published per chunk, so the game becomes ready at the initial minimum while the rest arrives in the background.
+Each attempt is split into parallel requests of at most 15 cards, generated and reviewed independently. Accepted cards are published per chunk, so the game becomes ready at the initial minimum while the rest arrives in the background. Request size grows (up to 90 cards) when many targets are already used in the room or few proposals are accepted. Reviewed surplus is kept.
+
+Unseen cards left after a game are stored in the room and used first by the next game with the same type, category, difficulty and language; at least 15 of them start it without waiting. Cards the administrator previewed are discarded. Close forms of a used word (aktor/aktorka) count as repeats, using a simple shared-prefix rule.
 
 ## Turns and scoring
 
