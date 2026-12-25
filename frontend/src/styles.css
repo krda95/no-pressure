@@ -90,4 +90,18 @@ main.offline{pointer-events:none;opacity:.55;transition:opacity .3s ease}
 .spy-problem{min-height:1.45em;margin:16px 0 0;color:#ffb3a5;font-size:.875rem}
 .spy-round-summary{margin:18px 0}.spy-round-summary .person{font-size:.875rem}.spy-round-summary .person>span:first-child{display:flex;align-items:center;gap:8px}
 
-.turn-banner{padding:14px;margin:16px 0;border:1px solid var(--yellow);border-radius:14px;background:#24201b;line-height:1.5}.turn-banner strong{display:block;color:var(--yellow)}.revolver-current{border-color:var(--yellow)}.revolver-teams p{margin:0;overflow-wrap:anywhere}
+/* Rewolwer: whose turn it is, then the card, with scoring always within reach */
+.secret:not(.placeholder) p{color:#68645d}
+.revolver-status{margin:8px 0;flex-wrap:wrap}.revolver-status>:last-child{margin-left:auto;font-variant-numeric:tabular-nums}
+.revolver-turn{padding:10px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:14px;background:#0f0f11;overflow-wrap:anywhere;transition:background-color .2s ease,border-color .2s ease}.revolver-turn strong{display:block;color:var(--turn-accent)}.revolver-turn p{margin:2px 0 0;color:#f5f2ee}
+.revolver-turn.mine{background:var(--turn-accent);border-color:var(--turn-accent)}.revolver-turn.mine strong{font-size:1.25rem;line-height:1.2;letter-spacing:-.02em}.revolver-turn.mine strong,.revolver-turn.mine p{color:#1f1608}
+.turn-in{animation:fade-down .24s ease-out}
+.revolver-card{--peek-height:180px;transition:transform .32s cubic-bezier(.3,.7,.4,1),opacity .32s ease}
+.revolver-tries{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.revolver-tries>div{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}.revolver-tries>.current{border-color:var(--turn-accent)}.revolver-tries .team-dot{flex:none}.revolver-tries .nick,.revolver-tries b{color:#f5f2ee}
+.revolver-category{margin:0 0 12px;overflow-wrap:anywhere}.revolver-note{margin:16px 0 0}
+.revolver-rules{margin:0 0 16px;padding:0;border:0}.revolver-rules summary{min-height:44px;align-content:center;margin:0}
+.load-bar{height:6px;max-width:260px;margin:0 auto 16px;border-radius:3px;overflow:hidden;background:#2a2a2f}.load-bar span{display:block;height:100%;border-radius:3px;background:var(--yellow);transform-origin:left;transition:transform .4s ease-out}
+@media(max-height:760px){.revolver-card{--peek-height:130px;--peek-padding:10px}}
+.revolver-judge{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:16px;align-items:stretch;margin-top:8px}.revolver-judge>.secondary{margin:0;padding-inline:6px}
+@media(max-width:400px){.revolver-judge{grid-template-columns:minmax(0,1fr) 96px;gap:10px}.revolver-judge>.secondary{font-size:.875rem}}
+@media(prefers-reduced-motion:reduce){.turn-in{animation-name:fade-in}.load-bar span{transition:none}}

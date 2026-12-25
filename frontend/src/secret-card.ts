@@ -16,7 +16,7 @@ const REVEAL_DELAY=120;
     <span class="body" aria-live="polite">@if(revealed()){<strong>{{title()}}</strong><span>{{hint()}}</span>}@else{<strong>Karta zakryta</strong><span>Przytrzymaj, aby odsłonić. Uważaj, kto patrzy.</span>}</span>
   </button>`,
   styles:[`
-    :host{display:block}.peek{display:grid;grid-template-rows:auto 1fr;width:100%;min-height:200px;padding:20px 16px;border-radius:20px;border:1px solid #34343a;background:#1d1d20;color:#f5f2ee;text-align:center;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .1s ease-out,background-color .14s ease,color .14s ease}
+    :host{display:block}.peek{display:grid;grid-template-rows:auto 1fr;width:100%;min-height:var(--peek-height,200px);padding:var(--peek-padding,20px) 16px;border-radius:20px;border:1px solid #34343a;background:#1d1d20;color:#f5f2ee;text-align:center;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .1s ease-out,background-color .14s ease,color .14s ease}
     .peek.held{transform:scale(.98)}.peek.revealed{background:#f6f1e6;color:#242830}
     .caption{font-size:.75rem;font-weight:700;opacity:.75}.body{display:grid;gap:8px;align-content:center;min-width:0}
     strong{font-size:clamp(1.625rem,7vw,2.5rem);line-height:1.12;letter-spacing:-.03em;overflow-wrap:anywhere}.body span{font-size:.875rem;font-weight:500;line-height:1.45;opacity:.8}

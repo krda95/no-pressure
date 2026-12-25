@@ -15,9 +15,12 @@ Rozgrywka odbywa się przede wszystkim ustnie. Aplikacja odpowiada za zarządzan
 - Administrator może uczestniczyć w rozgrywce lub pełnić wyłącznie funkcję prowadzącego.
 3. Konfiguracja gry
 Parametr	Wartość
-Liczba haseł	Konfigurowalna
+Liczba haseł	Od 1 do 100, domyślnie 20. Przyciski −/+ zmieniają ją o 1, a powyżej 10 co 5
 Kategoria	Predefiniowana lub własna
-Maksymalna liczba prób na drużynę	Konfigurowalna, domyślnie 5
+Trudność	Łatwy, średni, trudny lub mieszany, domyślnie średni
+Język haseł	Polski lub angielski, domyślnie polski
+Udział administratora	Gra i prowadzi albo tylko prowadzi
+Maksymalna liczba prób na drużynę	Od 1 do 20, domyślnie 5
 Podgląd wygenerowanych haseł	Opcjonalny dla administratora
 Limit czasu	Brak w MVP
 Punkty za odgadnięcie hasła	1
@@ -39,7 +42,7 @@ Zgadujący (Guesser)
 - Może udzielić jednej odpowiedzi podczas swojej kolejki.
 - Pozostaje zgadującym aż do zakończenia aktualnego hasła.
 Podpowiadający (Clue Giver)
-- Widzi aktualne hasło.
+- Ma dostęp do aktualnego hasła: przytrzymuje kartę na swoim telefonie, aby je odsłonić. Po puszczeniu karta znów jest zakryta.
 - Podaje podpowiedź wyłącznie podczas swojej kolejki.
 - Pozostali podpowiadający oczekują na swoją kolej.
 Administrator (Admin)
@@ -50,12 +53,12 @@ Administrator (Admin)
 6. Przebieg rozgrywki
 1. Aplikacja wybiera po jednym zgadującym z każdej drużyny.
 2. Aplikacja wybiera pierwszego podpowiadającego z drużyny rozpoczynającej.
-3. Aktualne hasło zostaje wyświetlone wszystkim podpowiadającym.
+3. Wszyscy podpowiadający dostają na telefon zakrytą kartę z aktualnym hasłem i odsłaniają ją przytrzymaniem.
 4. Podpowiadający przekazuje ustnie jednowyrazową podpowiedź.
 5. Zgadujący z jego drużyny udziela ustnie odpowiedzi.
 6. Administrator oznacza odpowiedź jako poprawną lub błędną.
 7. W przypadku poprawnej odpowiedzi drużyna otrzymuje punkt i następuje przejście do kolejnego hasła.
-8. W przypadku błędnej odpowiedzi kolejkę przejmuje drużyna przeciwna.
+8. W przypadku błędnej odpowiedzi drużyna traci próbę, a kolejkę przejmuje drużyna przeciwna. Jeżeli przeciwnicy nie mają już prób, ta sama drużyna gra dalej z następnym podpowiadającym.
 9. Rozgrywka trwa do odgadnięcia hasła, wyczerpania limitu prób obu drużyn lub pominięcia hasła przez administratora.
 Przykład
 Hasło: Wulkan
@@ -99,30 +102,35 @@ Gracz powinien widzieć:
 - nazwę aktualnej gry,
 - swoją drużynę,
 - swoją rolę,
-- aktualne hasło, jeżeli jest podpowiadającym,
+- zakrytą kartę z aktualnym hasłem, odsłanianą przytrzymaniem, jeżeli jest podpowiadającym,
 - informację o aktualnie podpowiadającym,
 - informację o aktualnie zgadującym,
 - informację, której drużyny jest kolej,
 - pozostałą liczbę prób dla obu drużyn,
 - numer aktualnego hasła i całkowitą liczbę haseł,
-- aktualną punktację drużyn.
+- kategorię,
+- wynik bieżącej gry oraz łączny wynik pokoju.
+
+Blok kolejki ma kolor aktywnej drużyny. Jest w całości wypełniony tylko u osoby, która ma teraz podpowiadać lub odpowiadać.
 Przykładowe komunikaty
-- „Jesteś zgadującym!”
+- „Zgadujesz” lub „Podpowiadasz” przy nazwie własnej drużyny.
 - „Twoja kolej na podpowiedź!”
 - „Twoja kolej na odpowiedź!”
-- „Oczekiwanie na odpowiedź drużyny czerwonej”.
-- „Kuba podpowiada Bartkowi”.
-Gracze nie wykonują żadnych akcji związanych z przebiegiem rozgrywki w aplikacji.
+- „Kolej drużyny: Czerwoni”.
+- „Kuba → Bartek” (kto podpowiada → kto zgaduje).
+Poza odsłanianiem własnej karty gracze nie wykonują w aplikacji żadnych akcji związanych z przebiegiem rozgrywki.
 11. Widok administratora
 Administrator posiada dodatkowe akcje:
 Akcja	Zachowanie
 Odgadnięto	Przyznanie punktu aktywnej drużynie i przejście do kolejnego hasła
-Nie odgadnięto	Wykorzystanie jednej próby i przekazanie kolejki
-Pomiń hasło	Przejście do kolejnego hasła bez punktów
-Pokaż hasło	Opcjonalne ujawnienie hasła administratorowi
-+1 / −1 punkt	Ręczna korekta punktacji wybranej drużyny
-Zakończ grę	Przejście do podsumowania
-Jeżeli administrator jest aktywnym zgadującym, hasło powinno pozostać domyślnie ukryte również dla niego.
+Błędna odpowiedź	Wykorzystanie jednej próby i przekazanie kolejki. Zgadujący i hasło się nie zmieniają
+Pomiń hasło	Przejście do kolejnego hasła bez punktów. Wymaga przytrzymania przez 1 sekundę
+Pokaż hasło	Opcjonalne ujawnienie aktualnego hasła administratorowi, który tylko prowadzi
++1 / −1 punkt	Ręczna korekta punktacji wybranej drużyny w sekcji „Korekta punktów”, dostępna podczas gry
+Zakończ grę	Przejście do podsumowania po potwierdzeniu. Dostępne w ustawieniach pokoju
+Jeżeli administrator jest aktywnym zgadującym, hasło pozostaje ukryte również dla niego i nie może go ujawnić.
+
+Decyzji administratora nie można cofnąć. Ręcznie można poprawić tylko punkty.
 12. Zakończenie gry
 Gra kończy się, gdy:
 - wszystkie wygenerowane hasła zostały wykorzystane,

@@ -59,6 +59,8 @@ class App implements OnInit, OnDestroy {
   config:Config={game_type:'taboo',allowed_letter:'P',rounds:5,duration:60,category:'General',difficulty:'Medium',language:'pl',mode:'team'};
   category='General'; customCategory='';
   revolverLocked=signal(false);
+  revolverPending=signal<{wordId:string;outcome:'correct'|'skip'}|null>(null);
+  private revolverPendingTimer?:ReturnType<typeof setTimeout>;
   private revolverLockTimer?:ReturnType<typeof setTimeout>;
   spyLocked=signal(false);
   private spyLockTimer?:ReturnType<typeof setTimeout>;
@@ -102,7 +104,7 @@ class App implements OnInit, OnDestroy {
       if(cached && (!this.joinId || this.joinId===cached.roomId)){this.session.set(cached);this.connect();}
     }catch{sessionStorage.removeItem('party-session');}
   }
-  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.spyLockTimer);clearTimeout(this.revolverLockTimer);clearTimeout(this.reconnect);clearTimeout(this.spinTimer);this.ws?.close();}
+  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.spyLockTimer);clearTimeout(this.revolverLockTimer);clearTimeout(this.revolverPendingTimer);clearTimeout(this.reconnect);clearTimeout(this.spinTimer);this.ws?.close();}
   async enter(){
     this.error.set('');this.busy.set(true);
     try{
@@ -132,7 +134,8 @@ class App implements OnInit, OnDestroy {
         this.room.set(msg.room);this.connected.set(true);
         if(msg.room.game?.id!==previousGameId||msg.room.admin!==msg.room.me)this.closeRoomSettings();
         if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
-      }else if(msg.type==='error'){this.clearPending();this.error.set(msg.message);}
+        if(this.revolverPending()&&msg.room.game?.word?.id!==this.revolverPending()?.wordId)this.clearRevolverPending();
+      }else if(msg.type==='error'){this.clearPending();this.clearRevolverPending();this.error.set(msg.message);}
       else if(msg.type==='closed'){this.reset(msg.message);}
     };
     ws.onclose=()=>{
@@ -266,7 +269,23 @@ class App implements OnInit, OnDestroy {
   revolverAction(action:string,fields:Record<string,unknown>={}){
     const g=this.game();if(!g||!this.admin()||!this.connected()||this.revolverLocked())return;
     this.revolverLocked.set(true);this.revolverLockTimer=setTimeout(()=>this.revolverLocked.set(false),600);
+    const outcome=action==='revolverCorrect'?'correct':action==='revolverSkip'?'skip':null;
+    if(outcome&&g.word){
+      this.revolverPending.set({wordId:g.word.id,outcome});
+      clearTimeout(this.revolverPendingTimer);this.revolverPendingTimer=setTimeout(()=>this.clearRevolverPending(),3000);
+    }
+    if(outcome==='correct'||action==='revolverWrong')navigator.vibrate?.(outcome==='correct'?12:8);
     this.send(action,{...fields,gameId:g.id,revision:g.revision});
+  }
+  clearRevolverPending(){clearTimeout(this.revolverPendingTimer);this.revolverPending.set(null);}
+  // Word count moves by one up to 10 and by five above it, so 100 stays within reach.
+  revolverFields(){
+    const words=this.config.word_count??20,attempts=this.config.max_attempts??5;
+    return [
+      {key:'word_count' as const,label:'Liczba haseł',hint:'Powyżej 10 zmienia się co 5.',value:words,min:1,max:100,
+        less:words>10?Math.max(10,words-5):words-1,more:words>=10?Math.min(100,words+5):words+1},
+      {key:'max_attempts' as const,label:'Próby na drużynę',hint:'Przy każdym haśle.',value:attempts,min:1,max:20,less:attempts-1,more:attempts+1}
+    ];
   }
   revolverFinish(){if(confirm('Zakończyć grę? Zdobyte punkty zostaną zachowane.'))this.revolverAction('revolverFinish');}
   spyConfigValid(){return !this.spyProblem();}
