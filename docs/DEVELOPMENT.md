@@ -1,8 +1,8 @@
 # No Pressure — development guide
 
-Technical notes for running, testing and changing the app. For rules and screenshots see the [README](../README.md); product scope is in [SPECIFICATION.md](../SPECIFICATION.md) and [SPY_SPECIFICATION.md](../SPY_SPECIFICATION.md).
+Technical notes for running, testing and changing the app. For rules and screenshots see the [README](../README.md); product scope is in [SPECIFICATION.md](../SPECIFICATION.md), [SPY_SPECIFICATION.md](../SPY_SPECIFICATION.md) and [REVOLVER_SPECIFICATION.md](../REVOLVER_SPECIFICATION.md).
 
-Mobile-first, two-team party games: Taboo (Forbidden Words), Gra na P (Letter Game) and Szpieg (Spy). Angular 22, FastAPI, Redis, Docker Compose. Taboo and Letter Game share a turn lifecycle; Spy uses simultaneous, manually moderated rounds. All games share rooms and cumulative team scores.
+Mobile-first, two-team party games: Taboo (Forbidden Words), Gra na P (Letter Game), Szpieg (Spy) and Rewolwer (Revolver). Angular 22, FastAPI, Redis, Docker Compose. Taboo and Letter Game share a turn lifecycle; Spy uses simultaneous, manually moderated rounds. All games share rooms and cumulative team scores.
 
 ## Run locally
 
@@ -47,7 +47,7 @@ The share icon beside the room number opens a compact popover with a copyable in
 
 Use the **Lobby / Gracze / Wyniki** tabs to switch between room activity, participant management and completed-game results. The participant roster lives only in **Gracze**, including during a game; before play the administrator can move/remove players there. During a game the first tab becomes **Gra**. Arrow keys, Home and End move between tabs. When play moves on (new game, turn, round, summary, or resume after a pause), everyone viewing another tab is returned to **Gra**; score changes, roster changes and pausing do not switch tabs. The administrator's rarely used room settings are tucked into the gear button beside the tabs; the password form and **Zakończ pokój** are grouped there, apart from the next-game setup. Settings remain accessible during a game; closing the room still requires confirmation. The menu closes on outside click or Escape.
 
-The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P**, **Szpieg**, **Rewolwer · wkrótce**, or **Losuj grę**. Random selection opens a wheel with twelve alternating red/yellow sectors, radial labels, a gold rim and hub, and a top pointer. Each game occupies three sectors, preserving equal chances; the selected sector stops under the pointer. Taboo and Gra na P open the shared setup wizard. Szpieg opens its own round/role configuration. Rewolwer displays its unavailable status and cannot start. They remain in the draw, so the administrator can choose an available game or spin again. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen.
+The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P**, **Szpieg**, **Rewolwer**, or **Losuj grę**. Random selection opens a wheel with twelve alternating red/yellow sectors, radial labels, a gold rim and hub, and a top pointer. Each game occupies three sectors, preserving equal chances; the selected sector stops under the pointer. Taboo and Gra na P open the shared setup wizard. Szpieg opens its own round/role configuration. Rewolwer opens its own word/attempt configuration. All four games are available directly and on the wheel. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen.
 
 ## Card generation
 
@@ -94,6 +94,20 @@ The administrator sees their own card when playing, a roster without roles, elim
 Spy mutations use the existing room lock, authorization, Redis persistence and inactivity expiry, with game/round IDs to reject stale controls. Snapshots omit future locations and other active roles, including for a playing administrator. There is no secret-preview action for Spy.
 
 Validation: 89 backend unit cases passed (including existing games and the added Spy cases), and both Docker builds passed. A five-player game was also played in headless Chrome at a phone viewport with live Polish content. Manual acceptance remains pending: use at least four players, check both administrator modes, privacy on separate devices, scoring/corrections, elimination/restore, reconnect, all round summaries and a subsequent Taboo/Letter game in the same room. Live AI generation in Polish and English still needs manual acceptance.
+
+## Rewolwer (Revolver)
+
+Implemented from [the MVP requirements](../REVOLVER_SPECIFICATION.md). Configure 1–100 words, 1–20 attempts per team (default 5), category, difficulty, language and administrator participation. Require 2 players per team and 4–20 overall, excluding waiting players, explicit leavers and the non-playing administrator. Connection status does not remove a participant from rotation. The roster is checked again before starting in case someone left during generation.
+
+The existing word-only AI generator and independent quality review prepare the entire deck before play; partial batches remain in GENERATING even above the normal streaming threshold. Retry preserves accepted words and requests only the missing count. All reviewed words, including surplus, are reserved in the shared room exclusions. No refill runs once the deck is ready, including on reconnect. Unplayed Revolver cards are not reused as spares.
+
+The backend stores fixed team queues, independent continuing clue cursors, per-word guessers and attempts, scores and a revision in the existing Redis room JSON. Each word rotates both guessers once, alternates the starting team and resets attempts. Clue selection skips the current guesser and continues its cursor across words. Wrong answers consume an attempt and pass to the other team; exhaustion, skip and correct answers advance automatically. Correct answers award exactly +1; the moderator may adjust either team by ±1. The moderator can finish from READY or during play, preserving scores and opening the existing game-summary flow; only fully resolved/skipped/exhausted words count as completed. Returning to the lobby archives the summary once and keeps room totals.
+
+Player screens show team, role, the active clue giver and guesser, both guessers, both remaining attempt counts, word progress and cumulative room scores. Only the moderator has play controls. Clue givers receive the current word; guessers and waiting spectators never receive it in snapshots. A non-playing moderator can explicitly reveal the current word, with reveal reset on each word and bound to that administrator. A moderator who is guessing cannot reveal the word, preserving the specification's server-side guesser privacy requirement. Optional pre-game preview is moderator-only. Future words are never sent during play.
+
+Every Revolver mutation requires the administrator, game ID and exact state revision. Revision advances once per accepted action, rejecting retries and concurrent duplicate scoring even when the next word has already started. The UI also blocks taps for 600 ms to prevent a double tap using a freshly received revision. Legacy turn and Spy controls are rejected for this mode. Refresh/disconnect does not redraw roles or reset cursors; there is no timer, typed clue/answer input or AI answer verification.
+
+Validation: all 151 backend unit cases and the production Angular build pass. Unit coverage includes team sizes, unequal rotations, continuing clue cursors, team alternation, attempts, scores, skip/completion, summary/room score preservation, private snapshots, moderator transfer, reconnect serialization, stale/duplicate actions, partial generation/retry and no in-game refill. Manual acceptance with separate phones and live AI generation remains pending; no integration tests were added.
 
 ## Interface conventions
 

@@ -1,0 +1,168 @@
+Rewolwer – specyfikacja implementacji MVP
+1. Cel
+Dodanie nowego trybu gry Rewolwer (Revolver) do istniejącej aplikacji imprezowej. Należy wykorzystać istniejące mechanizmy zarządzania pokojami, drużynami, graczami, administratorem, generowaniem haseł przez AI oraz punktacją.
+
+Rozgrywka odbywa się przede wszystkim ustnie. Aplikacja odpowiada za zarządzanie rolami, kolejnością graczy, wyświetlanie haseł i punktację.
+2. Ogólne zasady
+- Dwie drużyny: żółta i czerwona.
+- Minimum 4 aktywnych graczy, po minimum 2 w każdej drużynie.
+- Maksymalnie 20 graczy, zgodnie z obecnym limitem aplikacji.
+- Drużyny nie muszą być równoliczne.
+- W każdej drużynie jest zawsze dokładnie jeden zgadujący.
+- Wszyscy pozostali gracze są podpowiadającymi.
+- Obie drużyny odgadują to samo hasło.
+- Podpowiedzi oraz odpowiedzi słyszą wszyscy uczestnicy.
+- Administrator może uczestniczyć w rozgrywce lub pełnić wyłącznie funkcję prowadzącego.
+3. Konfiguracja gry
+Parametr	Wartość
+Liczba haseł	Konfigurowalna
+Kategoria	Predefiniowana lub własna
+Maksymalna liczba prób na drużynę	Konfigurowalna, domyślnie 5
+Podgląd wygenerowanych haseł	Opcjonalny dla administratora
+Limit czasu	Brak w MVP
+Punkty za odgadnięcie hasła	1
+Przed rozpoczęciem gry należy zweryfikować minimalną liczbę aktywnych graczy w każdej drużynie.
+
+Administrator nieuczestniczący w rozgrywce nie jest uwzględniany w liczbie aktywnych graczy ani w rotacji.
+4. Generowanie haseł przez AI
+- Hasła jednowyrazowe.
+- Hasła zgodne z wybraną kategorią.
+- Brak powtórzeń w obrębie całego pokoju.
+- Wszystkie hasła generowane przed rozpoczęciem gry.
+- Administrator może opcjonalnie przejrzeć wygenerowane hasła.
+- Nie generujemy dodatkowych haseł w trakcie rozgrywki.
+- Należy wykorzystać istniejący mechanizm generowania haseł przez AI, jeśli pozwala na to jego architektura.
+5. Role graczy
+Zgadujący (Guesser)
+- Nie zna aktualnego hasła.
+- Słyszy podpowiedzi obu drużyn.
+- Może udzielić jednej odpowiedzi podczas swojej kolejki.
+- Pozostaje zgadującym aż do zakończenia aktualnego hasła.
+Podpowiadający (Clue Giver)
+- Widzi aktualne hasło.
+- Podaje podpowiedź wyłącznie podczas swojej kolejki.
+- Pozostali podpowiadający oczekują na swoją kolej.
+Administrator (Admin)
+- Zarządza przebiegiem rozgrywki.
+- Weryfikuje poprawność odpowiedzi i podpowiedzi.
+- Zarządza punktacją.
+- Może jednocześnie pełnić rolę zgadującego lub podpowiadającego, jeżeli uczestniczy w grze.
+6. Przebieg rozgrywki
+1. Aplikacja wybiera po jednym zgadującym z każdej drużyny.
+2. Aplikacja wybiera pierwszego podpowiadającego z drużyny rozpoczynającej.
+3. Aktualne hasło zostaje wyświetlone wszystkim podpowiadającym.
+4. Podpowiadający przekazuje ustnie jednowyrazową podpowiedź.
+5. Zgadujący z jego drużyny udziela ustnie odpowiedzi.
+6. Administrator oznacza odpowiedź jako poprawną lub błędną.
+7. W przypadku poprawnej odpowiedzi drużyna otrzymuje punkt i następuje przejście do kolejnego hasła.
+8. W przypadku błędnej odpowiedzi kolejkę przejmuje drużyna przeciwna.
+9. Rozgrywka trwa do odgadnięcia hasła, wyczerpania limitu prób obu drużyn lub pominięcia hasła przez administratora.
+Przykład
+Hasło: Wulkan
+Drużyna	Podpowiadający	Podpowiedź	Odpowiedź	Wynik
+🟡	Ania	Gorący	Piekarnik	❌
+🔴	Ola	Góra	Szczyt	❌
+🟡	Kuba	Erupcja	Wulkan	✅
+Żółci otrzymują 1 punkt. Aplikacja przechodzi do następnego hasła.
+7. Zasady podpowiadania
+- Podpowiedź może składać się wyłącznie z jednego słowa.
+- Nie można używać fragmentów hasła, jego odmian ani tłumaczeń.
+- Nie można powtarzać wcześniejszych podpowiedzi dotyczących aktualnego hasła.
+- Zgadujący ma tylko jedną próbę odpowiedzi podczas kolejki.
+- Podpowiedzi oraz odpowiedzi nie są wprowadzane do aplikacji.
+- Poprawność podpowiedzi i odpowiedzi jest oceniana przez administratora.
+- Aplikacja nie wykorzystuje AI do weryfikacji odpowiedzi.
+8. Mechanizm rotacji
+Zgadujący
+- Dokładnie jeden zgadujący w każdej drużynie.
+- Zgadujący nie zmieniają się w trakcie odgadywania danego hasła.
+- Po zakończeniu hasła następuje automatyczna rotacja zgadujących w obu drużynach.
+- Każdy aktywny gracz powinien mieć możliwość pełnienia roli zgadującego.
+Podpowiadający
+- Podpowiadający zmieniają się automatycznie przy każdej kolejnej kolejce danej drużyny.
+- Kolejność podpowiadających jest ustalana niezależnie dla każdej drużyny.
+- Kolejność nie resetuje się przy zmianie hasła.
+- Aktualny zgadujący jest pomijany podczas wyboru podpowiadającego.
+- Po wykorzystaniu wszystkich dostępnych podpowiadających kolejność rozpoczyna się ponownie.
+Drużyna rozpoczynająca
+Drużyny naprzemiennie rozpoczynają kolejne hasła, niezależnie od tego, która drużyna wygrała poprzednie hasło.
+9. Punktacja
+- Poprawne odgadnięcie hasła: +1 punkt dla drużyny.
+- Błędna odpowiedź: brak punktów.
+- Pominięcie hasła: brak punktów.
+- Wyczerpanie limitu prób: brak punktów.
+- Liczba wykorzystanych prób nie wpływa na wartość punktową hasła.
+- Administrator może ręcznie zwiększać i zmniejszać punktację obu drużyn.
+- Punkty zdobyte w pozostałych grach w ramach tego samego pokoju nie są resetowane.
+10. Widok gracza
+Gracz powinien widzieć:
+- nazwę aktualnej gry,
+- swoją drużynę,
+- swoją rolę,
+- aktualne hasło, jeżeli jest podpowiadającym,
+- informację o aktualnie podpowiadającym,
+- informację o aktualnie zgadującym,
+- informację, której drużyny jest kolej,
+- pozostałą liczbę prób dla obu drużyn,
+- numer aktualnego hasła i całkowitą liczbę haseł,
+- aktualną punktację drużyn.
+Przykładowe komunikaty
+- „Jesteś zgadującym!”
+- „Twoja kolej na podpowiedź!”
+- „Twoja kolej na odpowiedź!”
+- „Oczekiwanie na odpowiedź drużyny czerwonej”.
+- „Kuba podpowiada Bartkowi”.
+Gracze nie wykonują żadnych akcji związanych z przebiegiem rozgrywki w aplikacji.
+11. Widok administratora
+Administrator posiada dodatkowe akcje:
+Akcja	Zachowanie
+Odgadnięto	Przyznanie punktu aktywnej drużynie i przejście do kolejnego hasła
+Nie odgadnięto	Wykorzystanie jednej próby i przekazanie kolejki
+Pomiń hasło	Przejście do kolejnego hasła bez punktów
+Pokaż hasło	Opcjonalne ujawnienie hasła administratorowi
++1 / −1 punkt	Ręczna korekta punktacji wybranej drużyny
+Zakończ grę	Przejście do podsumowania
+Jeżeli administrator jest aktywnym zgadującym, hasło powinno pozostać domyślnie ukryte również dla niego.
+12. Zakończenie gry
+Gra kończy się, gdy:
+- wszystkie wygenerowane hasła zostały wykorzystane,
+- administrator ręcznie zakończył rozgrywkę.
+Po zakończeniu należy wykorzystać istniejący widok Game Summary i zachować zdobytą punktację w ramach pokoju.
+13. Bezpieczeństwo i synchronizacja
+- Backend jest źródłem prawdy o stanie gry.
+- Stan gry przechowywany jest w Redisie, zgodnie z istniejącą architekturą.
+- Wszystkie urządzenia powinny otrzymywać aktualny stan rozgrywki.
+- Hasło nie może być przesyłane do klienta zgadującego — samo ukrycie go w UI jest niewystarczające.
+- Akcje związane z przebiegiem gry może wykonywać wyłącznie administrator.
+- Ponowne połączenie gracza nie powinno powodować utraty jego roli ani zmiany kolejności.
+- Należy zabezpieczyć akcję przyznania punktu przed przypadkowym wielokrotnym wykonaniem.
+14. Testy jednostkowe
+Minimalny zakres najważniejszych przypadków:
+- Walidacja minimalnej liczby graczy.
+- Przypisanie dokładnie jednego zgadującego do każdej drużyny.
+- Rotacja zgadujących po zakończeniu hasła.
+- Rotacja podpowiadających z pominięciem zgadującego.
+- Obsługa nierównolicznych drużyn.
+- Naprzemienne kolejki drużyn.
+- Wyczerpanie limitu prób.
+- Przyznawanie punktów.
+- Pominięcie hasła.
+- Zakończenie gry po wykorzystaniu wszystkich haseł.
+- Ukrywanie hasła przed zgadującymi.
+Nie implementujemy testów integracyjnych na etapie MVP.
+15. Poza zakresem MVP
+- Timer.
+- Wprowadzanie podpowiedzi i odpowiedzi do aplikacji.
+- Automatyczna weryfikacja odpowiedzi przez AI.
+- Historia poszczególnych podpowiedzi i odpowiedzi.
+- Indywidualna punktacja graczy.
+- Zmienna punktacja zależna od liczby prób.
+- Dodatkowe generowanie haseł podczas gry.
+- Trwały zapis historii rozgrywek w bazie danych.
+16. Wytyczne implementacyjne
+- Zachować spójność wizualną z istniejącymi trybami gry.
+- Projektować przede wszystkim pod urządzenia mobilne.
+- Maksymalnie wykorzystać istniejące komponenty i mechanizmy.
+- Nie duplikować logiki zarządzania pokojami, drużynami i punktacją.
+- Nie wprowadzać zbędnych zmian architektonicznych ani funkcjonalności wykraczających poza MVP.
+- Nie zmieniać zasad pozostałych trybów gry.

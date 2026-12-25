@@ -12,6 +12,7 @@ Jedna osoba uruchamia grę na komputerze, reszta skanuje kod QR i gra w przeglą
 |---|---|---|
 | **Taboo** | Opisz hasło, nie używając trzech zakazanych słów. | od 2, najlepiej 4+ |
 | **Gra na P** | Opisz hasło, używając tylko słów na wybraną literę. | od 2, najlepiej 4+ |
+| **Rewolwer** | Podpowiadaj jednym słowem. Drużyny na zmianę zgadują wspólne hasło. | od 4, po 2 w drużynie |
 | **Szpieg** | Wszyscy znają miejsce, tylko szpiedzy udają. Znajdźcie ich. | od 4 |
 
 W pokoju zmieści się do 20 osób. Punkty drużyn sumują się przez cały wieczór, także między różnymi grami.
@@ -41,6 +42,16 @@ Masz hasło, trzy zakazane słowa i uciekający czas. Drużyna zgaduje, a Ty zal
 - Punkty liczy się tak jak w Taboo.
 
 <br clear="both">
+
+### Rewolwer
+
+W każdej drużynie jedna osoba zgaduje, a pozostali kolejno podpowiadają jednym słowem. Obie drużyny zgadują to samo hasło i słyszą wszystkie podpowiedzi. Po błędnej odpowiedzi kolej przechodzi do przeciwników.
+
+- Odgadnięte hasło: **+1 punkt**. Błąd, pominięcie i wyczerpanie prób nie odejmują punktów.
+- Domyślnie każda drużyna ma **5 prób** na hasło. Bez timera.
+- Po każdym haśle zmieniają się zgadujący i drużyna rozpoczynająca. Kolejność podpowiadających biegnie dalej.
+- Prowadzący ocenia odpowiedzi, może poprawiać wynik i grać razem z pozostałymi albo tylko prowadzić.
+- Wszystkie hasła powstają przed startem. Zgadujący nie dostają hasła na telefon.
 
 ### Szpieg
 

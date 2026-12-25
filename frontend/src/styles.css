@@ -89,3 +89,5 @@ main.offline{pointer-events:none;opacity:.55;transition:opacity .3s ease}
 .spy-steppers{border:1px solid var(--line);border-radius:14px;background:#0f0f11;padding:0 12px}.stepper{display:flex;align-items:center;gap:8px;padding:12px 0}.stepper+.stepper{border-top:1px solid var(--line)}.stepper>div{flex:1;min-width:0}.stepper small{display:block;margin-top:2px;color:var(--muted)}.stepper output{min-width:28px;text-align:center;font-size:1.125rem;font-weight:700;font-variant-numeric:tabular-nums}.stepper .icon-button{color:#f5f2ee}
 .spy-problem{min-height:1.45em;margin:16px 0 0;color:#ffb3a5;font-size:.875rem}
 .spy-round-summary{margin:18px 0}.spy-round-summary .person{font-size:.875rem}.spy-round-summary .person>span:first-child{display:flex;align-items:center;gap:8px}
+
+.turn-banner{padding:14px;margin:16px 0;border:1px solid var(--yellow);border-radius:14px;background:#24201b;line-height:1.5}.turn-banner strong{display:block;color:var(--yellow)}.revolver-current{border-color:var(--yellow)}.revolver-teams p{margin:0;overflow-wrap:anywhere}

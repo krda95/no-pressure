@@ -46,7 +46,8 @@
           <div class="section-head"><h3 id="room-settings-title">Ustawienia pokoju</h3><button class="icon-button" type="button" aria-label="Zamknij ustawienia" (click)="closeRoomSettings(true)">×</button></div>
           <form (ngSubmit)="send('password',{password:newPassword});closeRoomSettings(true)"><label>Nowe hasło pokoju<input name="roomPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" required maxlength="128" placeholder="Wpisz nowe hasło"></label><button class="secondary" type="submit" [disabled]="!newPassword">Zmień hasło</button></form>
           <div class="room-settings-danger">
-            @if(game();as g){@if(g.config.game_type!=='spy'&&g.state!=='GENERATING'&&g.state!=='GAME_FINISHED'){<button class="secondary destructive" type="button" [disabled]="!canFinishGame()" (click)="finishGame()">Zakończ grę</button>@if(!canFinishGame()){<p class="small">Grę możesz zakończyć między turami.</p>}}}
+            @if(game();as g){@if(g.config.game_type!=='spy'&&g.config.game_type!=='revolver'&&g.state!=='GENERATING'&&g.state!=='GAME_FINISHED'){<button class="secondary destructive" type="button" [disabled]="!canFinishGame()" (click)="finishGame()">Zakończ grę</button>@if(!canFinishGame()){<p class="small">Grę możesz zakończyć między turami.</p>}}}
+            @if(game()?.config?.game_type==='revolver'&&['READY','WORD_ACTIVE'].includes(game()?.state??'')){<button class="secondary destructive" type="button" (click)="revolverFinish()">Zakończ grę</button>}
             @if(canFinishSpy()){<button class="secondary destructive" type="button" (click)="spyFinish()">Zakończ grę</button>}
             <button class="danger" type="button" (click)="close()">Zakończ pokój</button></div>
         </div>}
@@ -56,7 +57,7 @@
   <div id="room-main-panel" role="tabpanel" aria-labelledby="room-main-tab" [hidden]="roomTab!=='main'" tabindex="0">
   @if(!game()){
     @if(admin()&&showSetup){
-    @if(config.game_type==='spy'){<ng-container *ngTemplateOutlet="spySetup"/>}@else{
+    @if(config.game_type==='revolver'){<ng-container *ngTemplateOutlet="revolverSetup"/>}@else if(config.game_type==='spy'){<ng-container *ngTemplateOutlet="spySetup"/>}@else{
     <section class="panel wizard" aria-labelledby="wizard-title">
       <div class="wizard-head"><div><span class="eyebrow">Nowa gra · {{gameName(config)}}</span><h2 id="wizard-title">{{['Rozgrywka','Karty','Podsumowanie'][step]}}</h2></div></div>
       <div class="steps" role="progressbar" aria-valuemin="1" aria-valuemax="3" [attr.aria-valuenow]="step+1" [attr.aria-valuetext]="'Krok '+(step+1)+' z 3'">@for(i of [0,1,2];track i){<span [class.done]="i<=step"></span>}</div>
@@ -129,7 +130,7 @@
     </section>
     }
   } @else if(game();as g){
-    @if(g.config.game_type==='spy'){<ng-container *ngTemplateOutlet="spyGame;context:{$implicit:g}"/>}@else{
+    @if(g.config.game_type==='revolver'){<ng-container *ngTemplateOutlet="revolverGame;context:{$implicit:g}"/>}@else if(g.config.game_type==='spy'){<ng-container *ngTemplateOutlet="spyGame;context:{$implicit:g}"/>}@else{
     <section class="panel game" [class.playing]="playing()" [class.my-turn]="myTurn()" [style.--turn-accent]="(g.turn?.team??g.next?.team)==='red'?'var(--red-text)':'var(--yellow)'">
       @if(myTurn()&&!playing()){<div class="your-turn-banner" role="status">
         <span class="your-turn-symbol" aria-hidden="true">→</span><div><strong>Teraz Twoja tura!</strong><p>Przygotuj się do opisywania haseł i przytrzymaj przycisk rozpoczęcia.</p></div>
@@ -182,11 +183,60 @@
   }
   </div>
   <div id="room-players-panel" role="tabpanel" aria-labelledby="room-players-tab" [hidden]="roomTab!=='players'" tabindex="0"><section class="panel"><h2>Gracze</h2><ng-container *ngTemplateOutlet="roster;context:{lobby:!game()}"/>@if(admin()&&!game()){<p class="small hint">Dotknij gracza, aby przenieść go do innej drużyny.</p>}</section></div>
-  <div id="room-results-panel" role="tabpanel" aria-labelledby="room-results-tab" [hidden]="roomTab!=='results'" tabindex="0"><section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{gameName(s.config)}}@if(s.config.game_type==='letter'){ · litera {{s.config.allowed_letter}}} · {{num(s.scores.yellow)}} : {{num(s.scores.red)}}@if(s.endedEarly){ · zakończona wcześniej}</summary>@if(s.config.game_type==='spy'){<p>Rozegrane rundy: {{s.completedRounds}} / {{s.config.rounds}}</p>@for(round of s.spyRounds??[];track round.id){<ng-container *ngTemplateOutlet="spyRoundSummary;context:{$implicit:round}"/>}}@if(s.endedEarly&&s.config.game_type!=='spy'){<p class="small muted">Rozegrane tury: {{s.turns.length}} z {{s.config.rounds*2}}. Wynik obejmuje zatwierdzone tury.</p>}@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{num(t.scores?.yellow??0)}} : {{num(t.scores?.red??0)}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small score-row" [class.score-positive]="a.points>0" [class.score-negative]="a.points<0">{{a.card.word}} · {{signed(a.points)}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>
+  <div id="room-results-panel" role="tabpanel" aria-labelledby="room-results-tab" [hidden]="roomTab!=='results'" tabindex="0"><section class="panel"><h2>Wyniki pokoju</h2><h3>{{winner(r.scores)}}</h3>@for(s of r.games;track s.id;let i=$index){<details><summary>Gra {{i+1}} · {{gameName(s.config)}}@if(s.config.game_type==='letter'){ · litera {{s.config.allowed_letter}}} · {{num(s.scores.yellow)}} : {{num(s.scores.red)}}@if(s.endedEarly){ · zakończona wcześniej}</summary>@if(s.config.game_type==='spy'){<p>Rozegrane rundy: {{s.completedRounds}} / {{s.config.rounds}}</p>@for(round of s.spyRounds??[];track round.id){<ng-container *ngTemplateOutlet="spyRoundSummary;context:{$implicit:round}"/>}}@if(s.config.game_type==='revolver'){<p>Rozegrane hasła: {{s.completedWords}} / {{s.config.word_count}}</p>}@if(s.endedEarly&&s.config.game_type!=='spy'&&s.config.game_type!=='revolver'){<p class="small muted">Rozegrane tury: {{s.turns.length}} z {{s.config.rounds*2}}. Wynik obejmuje zatwierdzone tury.</p>}@for(t of s.turns;track t.id){<p>Runda {{t.round}} · {{t.playerName}} · {{label(t.team)}} · {{num(t.scores?.yellow??0)}} : {{num(t.scores?.red??0)}}</p>@for(a of t.attempts??[];track a.card.id){<div class="small score-row" [class.score-positive]="a.points>0" [class.score-negative]="a.points<0">{{a.card.word}} · {{signed(a.points)}} · {{label(a.team)}}</div>}}</details>}@empty{<p>Nie zakończono jeszcze żadnej gry.</p>}</section>
   </div>
   @if(!admin()){<footer><button class="tertiary destructive" (click)="send('leave')">Opuść pokój</button></footer>}
 }
 </main>
+<ng-template #revolverSetup>
+  <section class="panel" aria-labelledby="revolver-setup-title">
+    <span class="eyebrow">Nowa gra</span><h2 id="revolver-setup-title">Rewolwer</h2>
+    <p>Dwie drużyny zgadują to samo hasło. Podpowiadajcie jednym słowem i odpowiadajcie na głos. Administrator ocenia odpowiedzi. Bez limitu czasu.</p>
+    <p class="small">Nie używaj fragmentów hasła, odmian ani tłumaczeń. Nie powtarzaj podpowiedzi przy tym samym haśle. Zgadujący ma jedną odpowiedź na kolejkę.</p>
+    <div class="step">
+      <div class="field"><span class="field-label">Twój udział</span><div class="choices">
+        <button class="choice" type="button" [class.selected]="config.admin_playing" [attr.aria-pressed]="!!config.admin_playing" (click)="config.admin_playing=true"><b>Gram i prowadzę</b><small>Rotujesz wraz ze swoją drużyną.</small></button>
+        <button class="choice" type="button" [class.selected]="!config.admin_playing" [attr.aria-pressed]="!config.admin_playing" (click)="config.admin_playing=false"><b>Tylko prowadzę</b><small>Bez roli i udziału w rotacji.</small></button>
+      </div></div>
+      <div class="field-grid"><label>Liczba haseł<input type="number" min="1" max="100" inputmode="numeric" [(ngModel)]="config.word_count"></label><label>Próby na drużynę<input type="number" min="1" max="20" inputmode="numeric" [(ngModel)]="config.max_attempts"></label></div>
+      <div class="field"><span class="field-label">Kategoria</span><div class="pills">@for(c of categories;track c){<button class="pill" type="button" [class.selected]="category===c" [attr.aria-pressed]="category===c" (click)="category=c">{{categoryLabel(c)}}</button>}<button class="pill" type="button" [class.selected]="category==='custom'" [attr.aria-pressed]="category==='custom'" (click)="category='custom'">Własna…</button></div></div>
+      @if(category==='custom'){<label>Własna kategoria<input maxlength="100" [(ngModel)]="customCategory"></label>}
+      <div class="field"><span class="field-label">Trudność</span><div class="segmented">@for(d of difficulties;track d){<button type="button" [class.selected]="config.difficulty===d" [attr.aria-pressed]="config.difficulty===d" (click)="config.difficulty=d">{{difficultyLabel(d)}}</button>}</div></div>
+      <div class="field"><span class="field-label">Język haseł</span><div class="segmented">@for(l of [['pl','Polski'],['en','Angielski']];track l[0]){<button type="button" [class.selected]="config.language===l[0]" [attr.aria-pressed]="config.language===l[0]" (click)="config.language=l[0]">{{l[1]}}</button>}</div></div>
+    </div>
+    <p class="small">Aktywni gracze: Żółci {{participantCount('yellow')}} · Czerwoni {{participantCount('red')}}. Wszystkie hasła przygotujemy przed startem; administrator może je wtedy przejrzeć.</p>
+    @if(revolverProblem()){<p role="status" class="spy-problem">{{revolverProblem()}}</p>}
+    <div class="action-footer"><button class="tertiary" type="button" (click)="showSetup=false">Anuluj</button><button class="primary" type="button" [disabled]="!configValid()||!connected()" (click)="setup()">Przygotuj hasła</button></div>
+  </section>
+</ng-template>
+<ng-template #revolverGame let-g>
+  <section class="panel game" aria-labelledby="revolver-game-title">
+    <div class="section-head"><h2 id="revolver-game-title">Rewolwer</h2><span class="muted">Hasło {{g.state==='GAME_FINISHED'?g.index:g.index+1}} / {{g.config.word_count}}</span></div>
+    <p class="small muted">Kategoria: {{categoryLabel(g.config.category)}}</p>
+    @if(g.error){<div class="error" role="alert">{{g.error}} @if(admin()){<button class="secondary" [disabled]="g.refilling" (click)="send('retry')">Ponów</button>}</div>}
+    @if(g.state==='GENERATING'){
+      <div class="center"><h2>Przygotowujemy wszystkie hasła…</h2><p>Gotowe: {{g.cardsRemaining}} / {{g.config.word_count}}</p>@if(g.error&&admin()&&!g.refilling){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
+    }@else if(g.state==='READY'){
+      <div class="center"><h2>Gotowi na Rewolwer?</h2><p>W każdej drużynie jeden gracz zgaduje, a pozostali kolejno podpowiadają. Po każdym haśle zmieniają się zgadujący.</p>
+      @if(admin()){<button class="primary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverStart')">Rozpocznij grę</button><button class="tertiary" (click)="preview()">{{g.preview?'Ukryj':'Podejrzyj'}} hasła</button>}@else{<p>Czekamy na administratora.</p>}</div>
+      @if(g.preview){<div class="preview">@for(c of g.preview;track c.id){<div><b>{{c.word}}</b></div>}</div>}
+    }@else if(g.state==='WORD_ACTIVE'){
+      @let w=g.word;
+      <div class="spy-status"><span class="team-chip" [class]="myTeam()">{{label(myTeam())}}</span><span>{{g.role==='guesser'?'Zgadujący':g.role==='clue'?'Podpowiadający':'Prowadzący / obserwator'}}</span></div>
+      <div class="turn-banner" role="status">@if(g.role==='guesser'){<strong>Jesteś zgadującym!</strong> {{w.guessers[w.team]===room()?.me?'Twoja kolej na odpowiedź!':'Oczekiwanie na odpowiedź drużyny '+(w.team==='red'?'czerwonej.':'żółtej.')}}}@else if(w.clueGiver===room()?.me){<strong>Twoja kolej na podpowiedź!</strong>}@else{Kolej drużyny: {{label(w.team)}}}</div>
+      @if(w.card){<div class="secret"><span>HASŁO</span><h1>{{w.card.word}}</h1><p>Podpowiedź: jedno słowo.</p></div>}@else{<div class="secret placeholder"><h2>{{g.role==='guesser'?'Odgaduj hasło!':'Hasło jest ukryte'}}</h2><p>{{g.role==='guesser'?'Słuchaj podpowiedzi obu drużyn. Masz jedną odpowiedź w swojej kolejce.':'Obserwujesz rozgrywkę.'}}</p>@if(admin()&&g.role!=='guesser'){<button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverReveal')">Pokaż hasło</button>}</div>}
+      <p class="center" aria-live="polite"><b>{{name(w.clueGiver)}}</b> podpowiada <b>{{name(w.guessers[w.team])}}</b>.</p>
+      <div class="field-grid revolver-teams">@for(t of teams;track t){<div class="spy-team-score" [class.revolver-current]="w.team===t"><span class="team-chip" [class]="t">{{label(t)}}</span><p>Zgaduje: <b>{{name(w.guessers[t])}}</b></p><p>Pozostałe próby: <b>{{w.remaining[t]}}</b> / {{g.config.max_attempts}}</p></div>}</div>
+      @if(admin()){
+        <details><summary>Korekta punktów</summary><div class="field-grid">@for(t of teams;track t){<div class="spy-team-score"><b>{{label(t)}}</b><div class="spy-score-actions"><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverScore',{team:t,delta:-1})">−1</button><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverScore',{team:t,delta:1})">+1</button></div></div>}</div></details>
+        <div class="turn-actions"><button class="correct" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverCorrect')">✓ Odgadnięto · {{label(w.team)}} +1</button><div class="field-grid"><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverWrong')">Nie odgadnięto</button><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverSkip')">Pomiń hasło</button></div></div>
+      }
+    }@else if(g.state==='GAME_FINISHED'){
+      <div class="center"><h1>{{winner(g.scores)}}</h1><p>Koniec gry! Rozegrane hasła: {{g.summary?.completedWords}} / {{g.config.word_count}}</p><p>Wynik gry: Żółci {{num(g.scores.yellow)}} · Czerwoni {{num(g.scores.red)}}</p>@if(g.summary?.endedEarly){<p>Gra zakończona wcześniej.</p>}</div>
+      @if(admin()){<button class="primary" (click)="send('lobby')">Wróć do lobby</button>}
+    }
+  </section>
+</ng-template>
 <ng-template #spySetup>
   <section class="panel" aria-labelledby="spy-setup-title">
     <span class="eyebrow">Nowa gra</span><h2 id="spy-setup-title">Szpieg</h2>

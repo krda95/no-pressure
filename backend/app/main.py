@@ -16,7 +16,7 @@ from qrcode.image.svg import SvgPathFillImage
 from redis.asyncio import Redis
 
 from . import engine as e
-from . import spy
+from . import spy, revolver
 from .spy_content import generate_content
 from .cards import OPTIONS, IncompleteBatch, OpenAIProvider, generate_batch, normalize
 from .repository import RoomRepository
@@ -67,6 +67,16 @@ class SpyConfig(BaseModel):
     language: Literal["pl", "en"] = "pl"
 
 
+class RevolverConfig(BaseModel):
+    game_type: Literal["revolver"]
+    word_count: int = Field(default=20, ge=1, le=100, strict=True)
+    max_attempts: int = Field(default=5, ge=1, le=20, strict=True)
+    admin_playing: bool = True
+    category: str = Field(min_length=1, max_length=100)
+    difficulty: Literal["Easy", "Medium", "Hard", "Mixed"] = "Medium"
+    language: Literal["pl", "en"] = "pl"
+
+
 def nickname(value):
     value = value.strip()
     e.require(value, "Nickname is required")
@@ -110,6 +120,12 @@ async def persist(room, activity=False):
 def add_cards(room, cards):
     g = room["game"]
     room["generated"].extend(normalize(c["word"]) for c in cards)
+    if revolver.is_revolver(g):
+        missing = g["config"]["word_count"] - len(g["queue"])
+        g["queue"].extend(cards[:missing])
+        if g["state"] == "GENERATING" and len(g["queue"]) == g["config"]["word_count"]:
+            g["state"] = "READY"
+        return
     g["queue"].extend(cards)
     if g["state"] == "GENERATING" and len(g["queue"]) >= START_CARDS:
         g["state"] = "READY"
@@ -123,13 +139,13 @@ def deck_key(config):
 
 def keep_spares(room, g):
     """Save cards nobody has seen; their words stay reserved, so throwing them away would waste both."""
-    if not spy.is_spy(g) and g["queue"] and not g.get("previewed"):
+    if not spy.is_spy(g) and not revolver.is_revolver(g) and g["queue"] and not g.get("previewed"):
         room.setdefault("spares", {}).setdefault(deck_key(g["config"]), []).extend(g["queue"])
 
 
 def use_spares(room):
     g = room["game"]
-    if spy.is_spy(g):
+    if spy.is_spy(g) or revolver.is_revolver(g):
         return
     g["queue"] = room.get("spares", {}).pop(deck_key(g["config"]), [])
     if len(g["queue"]) >= START_CARDS:
@@ -200,6 +216,12 @@ def launch(room, force=False):
                                                         list(room.get("spy_locations", []))))
         return
     if not g or g["state"] == "GAME_FINISHED" or (rid in tasks and not tasks[rid].done()):
+        return
+    if revolver.is_revolver(g):
+        if g["state"] == "GENERATING" and (g["refilling"] or force):
+            g.update(refilling=True, error=None)
+            count = g["config"]["word_count"] - len(g["queue"])
+            tasks[rid] = asyncio.create_task(generation(rid, g["id"], g["config"], list(room["generated"]), count))
         return
     if g["refilling"] or (not g["error"] and len(g["queue"]) < THRESHOLD) or force:
         g["refilling"] = True
@@ -308,6 +330,12 @@ def command(room, pid, msg):
         else:
             room["players"].remove(p)
         return "leave"
+    if revolver.is_revolver(g) and isinstance(action, str) and action.startswith("revolver"):
+        revolver.command(room, pid, msg)
+        return
+    if revolver.is_revolver(g):
+        e.require(action in ("close", "password", "transfer", "retry", "cancel", "lobby", "preview"),
+                  "Ta akcja nie jest dostępna w grze Rewolwer")
     if spy.is_spy(g) and isinstance(action, str) and action.startswith("spy"):
         spy.command(room, pid, msg)
         return
@@ -357,7 +385,7 @@ def command(room, pid, msg):
         e.require(not g, "Game already exists")
         try:
             raw = msg.get("config")
-            schema = SpyConfig if isinstance(raw, dict) and raw.get("game_type") == "spy" else Config
+            schema = {"spy": SpyConfig, "revolver": RevolverConfig}.get(raw.get("game_type"), Config) if isinstance(raw, dict) else Config
             config = schema.model_validate(raw).model_dump()
         except ValidationError:
             raise e.RuleError("Invalid game configuration")
@@ -448,7 +476,7 @@ async def websocket(ws: WebSocket, rid: str):
             known.add(rid)
             # Replace unused cards from older generation policies, preserving
             # the active card, attempts and scores on reconnect.
-            if g and not spy.is_spy(g) and g["state"] != "GAME_FINISHED" and g.get("card_policy") != e.card_policy(g["config"]):
+            if g and not spy.is_spy(g) and not revolver.is_revolver(g) and g["state"] != "GAME_FINISHED" and g.get("card_policy") != e.card_policy(g["config"]):
                 g.update(queue=[], card_policy=e.card_policy(g["config"]), error=None, refilling=True)
                 if g["state"] == "READY":
                     g["state"] = "GENERATING"
