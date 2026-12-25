@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { HoldButton } from './hold-button';
 import { SecretCard } from './secret-card';
+import { RULES } from './rules';
 
 type Team = 'yellow' | 'red';
 type RoomTab = 'main' | 'players' | 'results';
@@ -18,7 +19,7 @@ interface Turn extends Slot { remaining:number; deadline:number|null; waiting:bo
 interface Config { game_type?:GameId; word_count?:number; max_attempts?:number; yellow_spies?:number; red_spies?:number; admin_playing?:boolean; allowed_letter?:string; rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
 interface SpyPlayer { id:string; nickname:string; team:Team; eliminated:boolean; role?:'spy'|'regular' }
 interface SpyRound { id:string; round:number; location:string; scores:Record<Team,number>; players:SpyPlayer[] }
-interface RevolverWord { id:string; team:Team; guessers:Record<Team,string>; clueGiver:string; remaining:Record<Team,number>; card?:Card }
+interface RevolverWord { id:string; team:Team; guessers:Record<Team,string>; clueGiver:string; upcoming?:{team:Team;clueGiver:string}|null; remaining:Record<Team,number>; card?:Card }
 interface Summary { completedWords?:number; spyRounds?:SpyRound[]; completedRounds?:number; id:string; config:Config; scores:Record<Team,number>; turns:Turn[]; endedEarly?:boolean }
 interface Game { revision?:number; role?:'guesser'|'clue'|'spectator'; word?:RevolverWord; roundNumber?:number; roundId?:string|null; participation?:'active'|'eliminated'|'spectator'; privateCard?:{role:'spy'|'regular';location?:string}; participants?:SpyPlayer[]; questions?:string[]; lastScore?:{team:Team;delta:number}|null; roundSummary?:SpyRound; id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
 interface Room { id:string; me:string; admin:string; players:Player[]; scores:Record<Team,number>; games:Summary[]; game:Game|null; serverTime:number }
@@ -227,13 +228,14 @@ class App implements OnInit, OnDestroy {
   }
   go(d:number){this.stepDir=d>0?'fwd':'back';this.step=Math.min(2,Math.max(0,this.step+d));}
   stepValid(){
+    if(this.step===0&&this.config.game_type==='revolver')return !this.revolverProblem();
     if(this.step===0)return this.turnConfigValid()&&this.letterValid();
     if(this.step===1)return this.categoryValid();
     return true;
   }
   turnConfigValid(){const c=this.config;return Number.isInteger(c.rounds)&&c.rounds>=1&&c.rounds<=20&&Number.isInteger(c.duration)&&c.duration>=5&&c.duration<=300;}
   categoryValid(){return this.category!=='custom'||!!this.customCategory.trim();}
-  configValid(){if(this.config.game_type==='revolver')return !this.revolverProblem();if(this.config.game_type==='spy')return this.spyConfigValid();return this.turnConfigValid()&&this.categoryValid()&&this.letterValid();}
+  configValid(){if(this.config.game_type==='revolver')return !this.revolverProblem()&&this.categoryValid();if(this.config.game_type==='spy')return this.spyConfigValid();return this.turnConfigValid()&&this.categoryValid()&&this.letterValid();}
   normalizedLetter(){return (this.config.allowed_letter??'').trim().normalize('NFC').toUpperCase();}
   letterValid(){return this.config.game_type!=='letter'||/^[A-ZĄĆĘŁŃÓŚŹŻ]$/.test(this.normalizedLetter());}
   categoryLabel(value:string){return ({General:'Ogólne',Animals:'Zwierzęta',Food:'Jedzenie',Travel:'Podróże',Movies:'Filmy',Sports:'Sport',Science:'Nauka',Music:'Muzyka','Everyday life':'Życie codzienne'} as Record<string,string>)[value]??value;}
@@ -263,7 +265,6 @@ class App implements OnInit, OnDestroy {
     if(!Number.isInteger(attempts)||attempts<1||attempts>20)return 'Ustaw od 1 do 20 prób na drużynę.';
     if(c.admin_playing&&this.room()?.players.find(p=>p.id===this.room()?.admin)?.team==='neutral')return 'Wybierz drużynę w zakładce Gracze albo „Tylko prowadzę”.';
     for(const t of this.teams)if(this.participantCount(t)<2)return `${this.label(t)} potrzebują co najmniej 2 aktywnych graczy. Teraz: ${this.participantCount(t)}.`;
-    if(!this.categoryValid())return 'Wpisz kategorię.';
     return '';
   }
   revolverAction(action:string,fields:Record<string,unknown>={}){
@@ -278,14 +279,13 @@ class App implements OnInit, OnDestroy {
     this.send(action,{...fields,gameId:g.id,revision:g.revision});
   }
   clearRevolverPending(){clearTimeout(this.revolverPendingTimer);this.revolverPending.set(null);}
-  // Word count moves by one up to 10 and by five above it, so 100 stays within reach.
+  ruleFor(id:string){return RULES[id as GameId]??RULES.taboo;}
   revolverFields(){
-    const words=this.config.word_count??20,attempts=this.config.max_attempts??5;
-    return [
-      {key:'word_count' as const,label:'Liczba haseł',hint:'Powyżej 10 zmienia się co 5.',value:words,min:1,max:100,
-        less:words>10?Math.max(10,words-5):words-1,more:words>=10?Math.min(100,words+5):words+1},
-      {key:'max_attempts' as const,label:'Próby na drużynę',hint:'Przy każdym haśle.',value:attempts,min:1,max:20,less:attempts-1,more:attempts+1}
-    ];
+    const field=(key:'word_count'|'max_attempts',label:string,hint:string,max:number,fallback:number)=>{
+      const value=this.config[key]??fallback,clamp=(next:number)=>Math.min(max,Math.max(1,next));
+      return {key,label,hint,value,min:1,max,less:clamp(value-1),more:clamp(value+1)};
+    };
+    return [field('word_count','Liczba haseł','Od 1 do 100.',100,20),field('max_attempts','Próby na drużynę','Przy każdym haśle.',20,5)];
   }
   revolverFinish(){if(confirm('Zakończyć grę? Zdobyte punkty zostaną zachowane.'))this.revolverAction('revolverFinish');}
   spyConfigValid(){return !this.spyProblem();}

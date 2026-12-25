@@ -95,13 +95,23 @@ main.offline{pointer-events:none;opacity:.55;transition:opacity .3s ease}
 .revolver-status{margin:8px 0;flex-wrap:wrap}.revolver-status>:last-child{margin-left:auto;font-variant-numeric:tabular-nums}
 .revolver-turn{padding:10px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:14px;background:#0f0f11;overflow-wrap:anywhere;transition:background-color .2s ease,border-color .2s ease}.revolver-turn strong{display:block;color:var(--turn-accent)}.revolver-turn p{margin:2px 0 0;color:#f5f2ee}
 .revolver-turn.mine{background:var(--turn-accent);border-color:var(--turn-accent)}.revolver-turn.mine strong{font-size:1.25rem;line-height:1.2;letter-spacing:-.02em}.revolver-turn.mine strong,.revolver-turn.mine p{color:#1f1608}
-.turn-in{animation:fade-down .24s ease-out}
+.turn-in{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;animation:fade-down .24s ease-out}.turn-in strong{flex-basis:100%}.revolver-turn .revolver-next{margin-left:auto;font-size:.8125rem;color:var(--muted)}.revolver-turn.mine .revolver-next{color:#1f1608}.revolver-next .team-dot{width:8px;height:8px;margin-right:6px}.revolver-turn.mine .revolver-next .team-dot{box-shadow:0 0 0 1.5px #1f1608}
 .revolver-card{--peek-height:180px;transition:transform .32s cubic-bezier(.3,.7,.4,1),opacity .32s ease}
 .revolver-tries{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.revolver-tries>div{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}.revolver-tries>.current{border-color:var(--turn-accent)}.revolver-tries .team-dot{flex:none}.revolver-tries .nick,.revolver-tries b{color:#f5f2ee}
-.revolver-category{margin:0 0 12px;overflow-wrap:anywhere}.revolver-note{margin:16px 0 0}
-.revolver-rules{margin:0 0 16px;padding:0;border:0}.revolver-rules summary{min-height:44px;align-content:center;margin:0}
+.revolver-category{margin:0 0 12px;overflow-wrap:anywhere}
 .load-bar{height:6px;max-width:260px;margin:0 auto 16px;border-radius:3px;overflow:hidden;background:#2a2a2f}.load-bar span{display:block;height:100%;border-radius:3px;background:var(--yellow);transform-origin:left;transition:transform .4s ease-out}
 @media(max-height:760px){.revolver-card{--peek-height:130px;--peek-padding:10px}}
 .revolver-judge{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:16px;align-items:stretch;margin-top:8px}.revolver-judge>.secondary{margin:0;padding-inline:6px}
 @media(max-width:400px){.revolver-judge{grid-template-columns:minmax(0,1fr) 96px;gap:10px}.revolver-judge>.secondary{font-size:.875rem}}
 @media(prefers-reduced-motion:reduce){.turn-in{animation-name:fade-in}.load-bar span{transition:none}}
+
+/* Joining: team first; hosting without a team is a rare, quiet option */
+.team-switch button{min-height:48px;font-size:1rem;transition:transform .1s ease-out,background-color .2s ease,color .2s ease}.team-switch button.selected.yellow{background:var(--yellow);color:#1f1608}.team-switch button.selected.red{background:var(--red);color:#fff}
+.host-only{justify-self:center;padding:8px 12px;background:transparent;color:var(--muted);font-size:.8125rem;font-weight:600}.host-only.selected{color:#f5f2ee;background:#232327}
+.stepper input{width:56px;min-height:44px;padding:4px;text-align:center;font-size:1.125rem;font-weight:700;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}.stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{appearance:none;margin:0}
+
+/* Rules: readable by everyone before play starts */
+.rules{margin:0;padding:0}.rules summary{min-height:48px;align-content:center;margin:0}.rules p{margin:0 0 10px;color:#f5f2ee}.rules-list{margin:0 0 16px;padding-left:20px;color:var(--muted);font-size:.9375rem}.rules-list li+li{margin-top:6px}h3+.rules{border-top:0}.lobby-wait{margin:16px 0 0}
+@media(max-width:360px){.stepper{gap:4px}.stepper input{width:44px}.stepper b{font-size:.9375rem}}
+.revolver-tries .nick{flex:1 1 auto;max-width:calc(100% - 20px)}.revolver-next{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:360px){.revolver-turn{padding-inline:10px}.turn-in{column-gap:6px}.revolver-turn .revolver-next{font-size:.75rem}.revolver-next .team-dot{margin-right:4px}}

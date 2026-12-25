@@ -15,7 +15,7 @@ Rozgrywka odbywa się przede wszystkim ustnie. Aplikacja odpowiada za zarządzan
 - Administrator może uczestniczyć w rozgrywce lub pełnić wyłącznie funkcję prowadzącego.
 3. Konfiguracja gry
 Parametr	Wartość
-Liczba haseł	Od 1 do 100, domyślnie 20. Przyciski −/+ zmieniają ją o 1, a powyżej 10 co 5
+Liczba haseł	Od 1 do 100, domyślnie 20. Zmieniana przyciskami −/+ albo wpisywana
 Kategoria	Predefiniowana lub własna
 Trudność	Łatwy, średni, trudny lub mieszany, domyślnie średni
 Język haseł	Polski lub angielski, domyślnie polski
@@ -24,6 +24,10 @@ Maksymalna liczba prób na drużynę	Od 1 do 20, domyślnie 5
 Podgląd wygenerowanych haseł	Opcjonalny dla administratora
 Limit czasu	Brak w MVP
 Punkty za odgadnięcie hasła	1
+Konfiguracja ma trzy kroki, tak jak w Taboo: rozgrywka, karty (kategoria, trudność, język) i podsumowanie.
+
+Zasady gry są dostępne dla wszystkich graczy w lobby oraz podczas przygotowywania haseł, aż do rozpoczęcia gry.
+
 Przed rozpoczęciem gry należy zweryfikować minimalną liczbę aktywnych graczy w każdej drużynie.
 
 Administrator nieuczestniczący w rozgrywce nie jest uwzględniany w liczbie aktywnych graczy ani w rotacji.
@@ -80,6 +84,7 @@ Zgadujący
 - Dokładnie jeden zgadujący w każdej drużynie.
 - Zgadujący nie zmieniają się w trakcie odgadywania danego hasła.
 - Po zakończeniu hasła następuje automatyczna rotacja zgadujących w obu drużynach.
+- W drużynach o parzystej liczbie graczy kolejność przesuwa się o jedną osobę po każdym pełnym obiegu. Dzięki temu każdy odpowiada, choć drużyny zaczynają na zmianę. Na granicy obiegów ta sama osoba może zgadywać w dwóch hasłach z rzędu.
 - Każdy aktywny gracz powinien mieć możliwość pełnienia roli zgadującego.
 Podpowiadający
 - Podpowiadający zmieniają się automatycznie przy każdej kolejnej kolejce danej drużyny.
@@ -118,6 +123,7 @@ Przykładowe komunikaty
 - „Twoja kolej na odpowiedź!”
 - „Kolej drużyny: Czerwoni”.
 - „Kuba → Bartek” (kto podpowiada → kto zgaduje).
+- „Potem: Ola → Magda” (następna kolejka po błędnej odpowiedzi).
 Poza odsłanianiem własnej karty gracze nie wykonują w aplikacji żadnych akcji związanych z przebiegiem rozgrywki.
 11. Widok administratora
 Administrator posiada dodatkowe akcje:

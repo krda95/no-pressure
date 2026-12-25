@@ -49,7 +49,7 @@ W każdej drużynie jedna osoba zgaduje, a pozostali kolejno podpowiadają jedny
 
 - Odgadnięte hasło: **+1 punkt**. Błąd, pominięcie i wyczerpanie prób nie odejmują punktów.
 - Domyślnie każda drużyna ma **5 prób** na hasło. Bez timera.
-- Po każdym haśle zmieniają się zgadujący i drużyna rozpoczynająca. Kolejność podpowiadających biegnie dalej.
+- Zgadujący i drużyna rozpoczynająca zmieniają się z kolejnymi hasłami, tak aby każdy miał swoją kolejkę. Kolejność podpowiadających biegnie dalej.
 - Prowadzący ocenia odpowiedzi, może poprawiać wynik i grać razem z pozostałymi albo tylko prowadzić.
 - Wszystkie hasła powstają przed startem. Zgadujący nie dostają hasła na telefon.
 

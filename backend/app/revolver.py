@@ -20,20 +20,54 @@ def new_game(room, config):
                 scores=dict.fromkeys(e.TEAMS, 0))
 
 
-def next_clue(game, team):
+def guesser(queue, index):
+    """Rotate every word, shifting even queues by one after each full cycle.
+
+    Starting teams alternate, so without the shift an even team would always
+    start with the same half of its players and the rest might never answer.
+    """
+    size = len(queue)
+    return queue[(index + (index // size if size % 2 == 0 else 0)) % size]
+
+
+def clue_cursor(game, team):
     queue = game["queues"][team]
     cursor = game["clue_cursors"][team]
     while queue[cursor % len(queue)] == game["word"]["guessers"][team]:
         cursor += 1
+    return cursor
+
+
+def next_clue(game, team):
+    queue = game["queues"][team]
+    cursor = clue_cursor(game, team)
     game["word"]["clueGiver"] = queue[cursor % len(queue)]
     game["clue_cursors"][team] = cursor + 1
+
+
+def team_after_wrong(game):
+    """The team that plays if the current answer is wrong, or None when attempts run out."""
+    word, limit = game["word"], game["config"]["max_attempts"]
+    team = word["team"]
+    other = e.TEAMS[1 - e.TEAMS.index(team)]
+    if word["attempts"][other] < limit:
+        return other
+    return team if word["attempts"][team] + 1 < limit else None
+
+
+def upcoming(game):
+    team = team_after_wrong(game)
+    if team is None:
+        return None
+    queue = game["queues"][team]
+    return dict(team=team, clueGiver=queue[clue_cursor(game, team) % len(queue)])
 
 
 def start_word(game):
     index = game["index"]
     team = e.TEAMS[index % 2]
     game["word"] = dict(id=e.uid(), team=team, card=game["queue"].pop(0),
-                        guessers={t: q[index % len(q)] for t, q in game["queues"].items()},
+                        guessers={t: guesser(q, index) for t, q in game["queues"].items()},
                         attempts=dict.fromkeys(e.TEAMS, 0), revealed_to=None)
     game.update(state="WORD_ACTIVE", preview=False)
     next_clue(game, team)
@@ -77,13 +111,13 @@ def command(room, pid, msg):
         elif action == "revolverSkip":
             advance(game)
         elif action == "revolverWrong":
+            following = team_after_wrong(game)
             word["attempts"][team] += 1
-            other = e.TEAMS[1 - e.TEAMS.index(team)]
-            if all(a >= game["config"]["max_attempts"] for a in word["attempts"].values()):
+            if following is None:
                 advance(game)
             else:
-                word["team"] = other if word["attempts"][other] < game["config"]["max_attempts"] else team
-                next_clue(game, word["team"])
+                word["team"] = following
+                next_clue(game, following)
         elif action == "revolverReveal":
             e.require(pid not in word["guessers"].values(), "Zgadujący nie może zobaczyć hasła")
             word["revealed_to"] = pid
@@ -110,6 +144,7 @@ def snapshot(game, pid, admin):
         guesser = pid in word["guessers"].values()
         data["role"] = "guesser" if guesser else "clue" if participant else "spectator"
         data["word"] = {k: word[k] for k in ("id", "team", "guessers", "clueGiver")}
+        data["word"]["upcoming"] = upcoming(game)
         data["word"]["remaining"] = {t: game["config"]["max_attempts"] - a for t, a in word["attempts"].items()}
         if not guesser and (participant or admin and word["revealed_to"] == pid):
             data["word"]["card"] = dict(word["card"])

@@ -96,13 +96,60 @@ def test_unequal_teams_guessers_rotate_and_remain_fixed_during_word():
         before = dict(g["word"]["guessers"])
         assert len(set(before.values())) == 2
         for t in e.TEAMS:
-            assert before[t] == g["queues"][t][i % len(g["queues"][t])]
             seen[t].append(before[t])
         act(r, "Wrong")
         assert before == g["word"]["guessers"]
         act(r, "Skip")
     assert g["state"] == "GAME_FINISHED" and g["index"] == 6
     assert all(set(seen[t]) == set(g["queues"][t]) for t in e.TEAMS)
+
+
+@pytest.mark.parametrize("size", range(2, 11))
+@pytest.mark.parametrize("wrong", [0, 1, 2])
+def test_everyone_answers_and_gives_clues_whatever_the_team_size(size, wrong):
+    # Guesser rotation must not lock step with the alternating starting team.
+    words = 6 * size  # large teams need a few cycles before everyone has given a clue
+    r = room(words=words)
+    r["players"] = [r["players"][0]] + [
+        dict(id=f"{t}{i}", nickname=f"{t}{i}", team=t, waiting=False, connected=True)
+        for t in e.TEAMS for i in range(size)]
+    g = r["game"] = revolver.new_game(r, r["game"]["config"])
+    main.add_cards(r, [dict(id=f"n{i}", word=f"inne{i}") for i in range(words)])
+    act(r, "Start")
+    everyone = {p for q in g["queues"].values() for p in q}
+    guessing = dict.fromkeys(everyone, 0)
+    answered, clued = set(), set()
+    while g["state"] == "WORD_ACTIVE":
+        for p in g["word"]["guessers"].values():
+            guessing[p] += 1
+        for turn in range(wrong + 1):
+            w = g["word"]
+            answered.add(w["guessers"][w["team"]])
+            clued.add(w["clueGiver"])
+            act(r, "Wrong" if turn < wrong else "Correct")
+    assert set(guessing.values()) == {6}
+    assert answered == everyone and clued == everyone
+
+
+def test_next_turn_preview_matches_what_a_wrong_answer_does():
+    r = room(True, attempts=2)
+    g = r["game"]
+    act(r, "Start")
+    for expected in ["red", "yellow", "red", None]:
+        upcoming = e.snapshot(r, "r1")["game"]["word"]["upcoming"]
+        assert (upcoming and upcoming["team"]) == expected
+        before = copy.deepcopy(g)
+        act(r, "Wrong")
+        if expected:
+            assert upcoming == dict(team=g["word"]["team"], clueGiver=g["word"]["clueGiver"])
+        else:
+            assert g["index"] == before["index"] + 1
+    # When the opponents are out of attempts, the same team continues.
+    g["word"]["attempts"][e.TEAMS[1 - e.TEAMS.index(g["word"]["team"])]] = 2
+    team = g["word"]["team"]
+    upcoming = e.snapshot(r, "r1")["game"]["word"]["upcoming"]
+    act(r, "Wrong")
+    assert upcoming == dict(team=team, clueGiver=g["word"]["clueGiver"]) and g["word"]["team"] == team
 
 
 def test_clue_rotation_skips_guesser_wraps_and_continues_across_words():
