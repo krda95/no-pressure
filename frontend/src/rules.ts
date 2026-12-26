@@ -1,10 +1,9 @@
 // Player-facing rules, shown in the lobby and until the first turn starts.
 export const RULES = {
-  taboo:{intro:'Opisz hasło swojej drużynie, nie używając trzech zakazanych słów. Masz na to ograniczony czas.',points:[
+  taboo:{intro:'Opisz hasło, nie używając trzech zakazanych słów. Masz na to ograniczony czas.',points:[
     'Jedna osoba opisuje, pozostali zgadują na głos. Hasło widzi osoba opisująca, a prowadzący może je podejrzeć.',
     'Nie używaj hasła, jego odmian ani zakazanych słów.',
-    'Zgadnięte hasło: +1. Pominięcie albo naruszenie zasad: −1.',
-    'Zgaduje drużyna osoby opisującej albo wszyscy. Decyduje o tym prowadzący przed grą.'
+    'Zgadnięte hasło: +1. Pominięcie albo naruszenie zasad: −1.'
   ]},
   letter:{intro:'Opisz hasło, używając wyłącznie słów na jedną literę, na przykład P. Masz na to ograniczony czas.',points:[
     'Literę wybiera prowadzący. Dotyczy każdego słowa, także spójników i przyimków.',
@@ -25,4 +24,21 @@ export const RULES = {
     'Zgadujący ma jedną odpowiedź na kolejkę. Po błędnej kolej przechodzi na przeciwników.',
     'Odgadnięte hasło: +1. Błędy nie odejmują punktów, ale liczba prób jest ograniczona.'
   ]}
+};
+
+// Used by both timed games, with the selected mode once a game is configured.
+export const GUESSING_RULES = {
+  team:[
+    'Tryb „Tylko drużyna”: zgaduje wyłącznie drużyna osoby opisującej. Przeciwnicy słuchają i pilnują zasad.',
+    'Opisujący lub administrator wybiera „Zgadnięte +1”. Punkt otrzymuje drużyna opisującego. Pominięcie i naruszenie odejmują jej 1 punkt.'
+  ],
+  all:[
+    'Tryb „Wszyscy”: obie drużyny zgadują jednocześnie, także drużyna przeciwna do osoby opisującej. Punkt zdobywa drużyna, która pierwsza poda poprawną odpowiedź.',
+    'Opisujący lub administrator wybiera „Zgadli Żółci” albo „Zgadli Czerwoni”, zgodnie z tym, kto odgadł hasło. Dopisek „Twoja drużyna” pomaga rozpoznać własną drużynę.',
+    'Pominięcie i naruszenie odejmują 1 punkt drużynie osoby opisującej, niezależnie od tego, kto zgaduje.'
+  ],
+  choice:[
+    'Prowadzący wybiera tryb: „Tylko drużyna” — zgaduje drużyna opisującego; „Wszyscy” — obie drużyny zgadują jednocześnie, a punkt zdobywa ta, która odpowie poprawnie jako pierwsza.',
+    'W trybie „Wszyscy” opisujący lub administrator przyznaje punkt przyciskiem „Zgadli Żółci” albo „Zgadli Czerwoni”. Pominięcie i naruszenie zawsze odejmują punkt drużynie opisującego.'
+  ]
 };

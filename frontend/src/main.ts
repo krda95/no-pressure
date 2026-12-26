@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { HoldButton } from './hold-button';
 import { SecretCard } from './secret-card';
-import { RULES } from './rules';
+import { RULES, GUESSING_RULES } from './rules';
 
 type Team = 'yellow' | 'red';
 type RoomTab = 'main' | 'players' | 'results';
@@ -279,7 +279,11 @@ class App implements OnInit, OnDestroy {
     this.send(action,{...fields,gameId:g.id,revision:g.revision});
   }
   clearRevolverPending(){clearTimeout(this.revolverPendingTimer);this.revolverPending.set(null);}
-  ruleFor(id:string){return RULES[id as GameId]??RULES.taboo;}
+  ruleFor(id:string,mode?:string){
+    const rule=RULES[id as GameId]??RULES.taboo;
+    if(id!=='taboo'&&id!=='letter')return rule;
+    return {...rule,points:[...rule.points,...GUESSING_RULES[mode==='all'?'all':mode==='team'?'team':'choice']]};
+  }
   revolverFields(){
     const field=(key:'word_count'|'max_attempts',label:string,hint:string,max:number,fallback:number)=>{
       const value=this.config[key]??fallback,clamp=(next:number)=>Math.min(max,Math.max(1,next));

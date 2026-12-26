@@ -103,6 +103,7 @@
             <div><dt>Kto zgaduje</dt><dd>{{config.mode==='all'?'Wszyscy':'Tylko drużyna'}}</dd></div>}<div><dt>Kategoria</dt><dd>{{category==='custom'?customCategory:categoryLabel(category)}}</dd></div>
             <div><dt>Trudność</dt><dd>{{difficultyLabel(config.difficulty)}}</dd></div><div><dt>Język</dt><dd>{{config.language==='pl'?'Polski':'Angielski'}}</dd></div>
           </dl>
+          @if(config.game_type!=='revolver'){<details class="rules" open><summary>Zasady wybranego trybu</summary><ng-container *ngTemplateOutlet="rulesText;context:{$implicit:config.game_type??'taboo',mode:config.mode}"/></details>}
           <p class="small">{{config.game_type==='revolver'?'Przygotujemy wszystkie hasła przed startem. Potem możesz je przejrzeć i rozpocząć grę.':'Przygotujemy hasła po rozpoczęciu gry. Może to chwilę potrwać.'}}</p>
         }
       </div>}
@@ -167,6 +168,7 @@
         <div class="center"><h1>{{g.error?'Nie udało się wygenerować kart':'Trwa generowanie haseł'}}</h1><p>AI przygotowuje zestaw unikalnych haseł.</p>@if(g.error&&admin()){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
       } @else if(g.state==='READY'||g.state==='BETWEEN_TURNS'){
         <div class="center"><span class="team-chip" [class]="g.next?.team">{{label(g.next?.team??'')}}</span><h1>{{name(g.next?.player??'')}}</h1>@if(nextOffline()){<p role="status">Telefon tej osoby jest rozłączony. Niech odblokuje ekran i otworzy grę@if(admin()){, albo pomiń tę turę}.</p>}@else if(!myTurn()){<p>Następny gracz opisuje hasła.</p>}
+          <p class="small">{{g.config.mode==='all'?'Obie drużyny zgadują. Przyznaj punkt drużynie, która pierwsza poda poprawną odpowiedź.':'Zgaduje tylko drużyna osoby opisującej. Zgadnięte hasło daje jej 1 punkt.'}}</p>
           @if(admin()||g.next?.player===r.me){<div class="turn-start">
             <app-hold-button [label]="g.cardsRemaining===0?'Czekamy na karty…':g.next?.player===r.me?'Rozpocznij swoją turę':'Rozpocznij turę'" [disabled]="g.cardsRemaining===0||!connected()||roomTab!=='main'" [contextKey]="g.id+':'+g.next?.id+':'+g.next?.player" (held)="startTurn($event)"/>
             @if(admin()){<button class="secondary" title="Pomiń niedostępnego gracza" aria-label="Pomiń gracza, jeśli jest niedostępny" (click)="send('skipPlayer')">Pomiń gracza</button>}
@@ -178,12 +180,15 @@
       } @else if(g.state==='TURN_ACTIVE'||g.state==='TURN_PAUSED'){
         <div class="turn-bar"><div class="turn-head"><span class="team-chip" [class]="g.turn?.team">{{label(g.turn?.team??'')}}</span><strong>{{name(g.turn?.player??'')}}</strong></div>
         <div class="timer-ring" [class.urgent]="remaining()<=10" [class.paused]="g.state==='TURN_PAUSED'" role="timer" [attr.aria-label]="remaining()+' sekund'"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring-edge" cx="50" cy="50" r="48"/><circle class="ring-track" cx="50" cy="50" r="41"/><circle class="ring-fill" cx="50" cy="50" r="41" pathLength="100" [style.stroke-dashoffset]="100-progress()*100"/></svg><div class="timer">{{remaining()}}</div></div></div>
+        <div class="personal-card" [class.own-yellow]="myTeam()==='yellow'" [class.own-red]="myTeam()==='red'">
+        <ng-container *ngTemplateOutlet="myTeamLabel"/>
         @if(g.state==='TURN_PAUSED'){<div class="secret placeholder"><h2>{{g.turn?.waiting?'Czekamy na karty':'Pauza'}}</h2><p>Timer zatrzymany.</p></div>}
         @else if(g.turn?.card;as c){
           @for(k of [c.id];track k){<div class="secret card-in" [class]="pending()?.cardId===c.id?'leave-'+pending()?.outcome:''"><div class="secret-heading"><span>HASŁO</span>@if(active()&&g.turn.adminRevealed){<div class="card-peek" role="status" title="Administrator podgląda kartę"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span class="sr-only">Administrator podgląda kartę</span></div>}</div><h1>{{c.word}}</h1><hr>@if(g.config.game_type==='letter'){<span>OPISUJ SŁOWAMI NA</span><div class="forbidden">{{g.config.allowed_letter}}</div>}@else{<span>ZAKAZANE SŁOWA</span>@for(w of c.forbidden_words;track $index){<div class="forbidden">{{w}}</div>}}</div>}
         }@else{<div class="secret placeholder"><h2>Odgaduj hasło!</h2><p>Hasło widzi tylko osoba opisująca.</p>@if(admin()){<button class="secondary" (click)="send('reveal',{turnId:g.turn?.id,cardId:g.turn?.cardId})">Podejrzyj kartę</button>}</div>}
+        </div>
           @if(g.state==='TURN_ACTIVE'&&g.turn?.cardId&&(active()||admin())){
-            <div class="turn-actions">@if(g.config.mode==='all'){<div class="field-grid"><button class="action yellow" [disabled]="!!pending()" (click)="resolve('correct','yellow')">Żółci +1</button><button class="action red" [disabled]="!!pending()" (click)="resolve('correct','red')">Czerwoni +1</button></div>}@else{<button class="correct" [disabled]="!!pending()" (click)="resolve('correct')">✓ Zgadnięte +1</button>}
+            <div class="turn-actions">@if(g.config.mode==='all'){<p class="scoring-question">Kto odgadł hasło?</p><div class="field-grid team-awards">@for(t of teams;track t){<button class="action team-award" [class]="t" [disabled]="!!pending()" (click)="resolve('correct',t)"><b>Zgadli {{label(t)}} · +1</b>@if(myTeam()===t){<small>Twoja drużyna</small>}</button>}</div>}@else{<button class="correct" [disabled]="!!pending()" (click)="resolve('correct')">✓ Zgadnięte +1</button>}
             <div class="field-grid"><button class="secondary" [disabled]="!!pending()" (click)="resolve('skip')">Pomiń −1</button><button class="danger" [disabled]="!!pending()" (click)="resolve('violation')">Naruszenie −1</button></div></div>
           }
         @if(admin()){<div class="admin-bar" role="group" aria-label="Sterowanie administratora"><span>Admin</span>@if(g.state==='TURN_ACTIVE'){<button class="secondary" (click)="send('pause')">Pauza</button>}@else{<button class="secondary" (click)="send('resume')">Wznów</button>}<button class="secondary" (click)="send('end')">Zakończ turę</button>@if(g.state==='TURN_PAUSED'){<button class="secondary" (click)="send('skipPlayer')">Pomiń gracza</button>}</div>}
@@ -210,12 +215,15 @@
   @if(!admin()){<footer><button class="tertiary destructive" (click)="send('leave')">Opuść pokój</button></footer>}
 }
 </main>
-<ng-template #rulesText let-id>
-  @let rule=ruleFor(id);
+<ng-template #myTeamLabel>
+  <div class="my-team-label"><span class="team-dot" aria-hidden="true"></span>@if(myTeam()==='neutral'){<span>Prowadzisz grę · bez drużyny</span>}@else{<span>Twoja drużyna: <strong>{{label(myTeam())}}</strong></span>}</div>
+</ng-template>
+<ng-template #rulesText let-id let-mode="mode">
+  @let rule=ruleFor(id,mode);
   <p>{{rule.intro}}</p><ul class="rules-list">@for(point of rule.points;track $index){<li>{{point}}</li>}</ul>
 </ng-template>
 <ng-template #gameRules let-g>
-  @if(['GENERATING','READY'].includes(g.state)){<details class="rules" open><summary>Zasady gry</summary><ng-container *ngTemplateOutlet="rulesText;context:{$implicit:g.config.game_type}"/></details>}
+  @if(['GENERATING','READY'].includes(g.state)){<details class="rules" open><summary>Zasady gry</summary><ng-container *ngTemplateOutlet="rulesText;context:{$implicit:g.config.game_type??'taboo',mode:g.config.mode}"/></details>}
 </ng-template>
 <ng-template #revolverGame let-g>
   <section class="panel game" [class.playing]="g.state==='WORD_ACTIVE'" aria-labelledby="revolver-game-title">
@@ -231,16 +239,19 @@
     }@else if(g.state==='WORD_ACTIVE'){
       @let w=g.word;
       @let mine=g.role==='guesser'?w.guessers[w.team]===room()?.me:w.clueGiver===room()?.me;
-      <div class="spy-status revolver-status"><span class="team-chip" [class]="myTeam()">{{label(myTeam())}}</span><span>{{g.role==='guesser'?'Zgadujesz':g.role==='clue'?'Podpowiadasz':admin()?'Prowadzisz':'Obserwujesz'}}</span><span class="small muted">Ta gra: <b><span class="sr-only">Żółci </span>{{num(g.scores.yellow)}}<span aria-hidden="true"> : </span><span class="sr-only">, Czerwoni </span>{{num(g.scores.red)}}</b></span></div>
+      <div class="spy-status revolver-status"><span>{{g.role==='guesser'?'Zgadujesz':g.role==='clue'?'Podpowiadasz':admin()?'Prowadzisz':'Obserwujesz'}}</span><span class="small muted">Ta gra: <b><span class="sr-only">Żółci </span>{{num(g.scores.yellow)}}<span aria-hidden="true"> : </span><span class="sr-only">, Czerwoni </span>{{num(g.scores.red)}}</b></span></div>
       <div class="revolver-turn" [class.mine]="mine" [style.--turn-accent]="w.team==='red'?'var(--red-text)':'var(--yellow)'" role="status">
         @for(k of [w.id+w.clueGiver+w.team+w.remaining.yellow+'/'+w.remaining.red];track k){<div class="turn-in"><strong>{{mine?(g.role==='guesser'?'Twoja kolej na odpowiedź!':'Twoja kolej na podpowiedź!'):'Kolej drużyny: '+label(w.team)}}</strong>
         <p><b>{{name(w.clueGiver)}}</b><span aria-hidden="true"> → </span><span class="sr-only"> podpowiada, zgaduje </span><b>{{name(w.guessers[w.team])}}</b></p>@if(w.upcoming;as next){<p class="revolver-next"><span class="team-dot" [class]="next.team" aria-hidden="true"></span>Potem: {{name(next.clueGiver)}}<span aria-hidden="true"> → </span><span class="sr-only"> podpowiada, zgaduje </span>{{name(w.guessers[next.team])}}</p>}</div>}
       </div>
+      <div class="personal-card" [class.own-yellow]="myTeam()==='yellow'" [class.own-red]="myTeam()==='red'">
+      <ng-container *ngTemplateOutlet="myTeamLabel"/>
       @for(k of [w.id];track k){<div class="revolver-card card-in" [class]="revolverPending()?.wordId===w.id?'leave-'+revolverPending()?.outcome:''">
         @if(w.card&&g.role==='clue'){<app-secret-card [contextKey]="w.id" [title]="w.card.word" hint="Podpowiedź: jedno słowo."/>}
         @else if(w.card){<div class="secret"><span>HASŁO</span><h1>{{w.card.word}}</h1><p>Podpowiedź: jedno słowo.</p></div>}
         @else{<div class="secret placeholder"><h2>{{g.role==='guesser'?'Odgaduj hasło!':'Hasło jest ukryte'}}</h2><p>{{g.role==='guesser'?'Słuchaj podpowiedzi obu drużyn. Masz jedną odpowiedź w swojej kolejce.':'Obserwujesz rozgrywkę.'}}</p>@if(admin()&&g.role!=='guesser'){<button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverReveal')">Pokaż hasło</button>}</div>}
       </div>}
+      </div>
       <div class="revolver-tries" role="group" aria-label="Pozostałe próby">@for(t of teams;track t){<div [class.current]="w.team===t" [style.--turn-accent]="t==='red'?'var(--red-text)':'var(--yellow)'"><span class="team-dot" [class]="t"></span><span class="sr-only">{{label(t)}}, zgaduje </span><span class="nick">{{name(w.guessers[t])}}</span><span>Próby <b>{{w.remaining[t]}}</b> / {{g.config.max_attempts}}</span></div>}</div>
       <p class="small muted revolver-category">Kategoria: {{categoryLabel(g.config.category)}}</p>
       @if(admin()){
@@ -284,12 +295,14 @@
     }@else if(g.state==='READY'){
       <div class="center"><h2>Gotowi na pierwszą rundę?</h2><p>Każdy dostanie prywatną kartę. Odsłaniaj ją tak, by nikt inny nie widział.</p>@if(admin()){<button class="primary" (click)="spyAction('spyNext')">Rozpocznij rundę</button>}@else{<p>Czekamy na administratora.</p>}</div>
     }@else if(g.state==='ROUND_ACTIVE'){
+      <div class="personal-card" [class.own-yellow]="myTeam()==='yellow'" [class.own-red]="myTeam()==='red'">
+      <ng-container *ngTemplateOutlet="myTeamLabel"/>
       @if(g.participation==='active'){
-        <div class="spy-status"><span class="team-chip" [class]="myTeam()">{{label(myTeam())}}</span><span class="small muted" role="status">Uczestniczysz w tej rundzie</span></div>
         <app-secret-card [contextKey]="g.roundId??''" [title]="g.privateCard?.role==='spy'?'Jesteś szpiegiem':g.privateCard?.location??''" [hint]="g.privateCard?.role==='spy'?'Słuchaj odpowiedzi i spróbuj odgadnąć miejsce.':'Znasz miejsce. Nie zdradź go szpiegom.'"/>
       }@else if(g.participation==='eliminated'){
         <div class="secret placeholder spy-out"><h2>Wyeliminowano Cię z rundy</h2><p>Wrócisz do gry automatycznie w następnej rundzie.</p></div>
       }@else if(admin()){<p>Prowadzisz rozgrywkę bez własnej roli.</p>}@else{<div class="center"><h2>Obserwujesz rozgrywkę</h2><p>Dołączysz do gry w kolejnej rozgrywce.</p></div>}
+      </div>
       @if(admin()){
         <div class="spy-admin" role="group" aria-label="Panel administratora">
           @if(g.questions?.length){<details><summary>Proponowane pytania ({{g.questions.length}})</summary><ol class="spy-questions">@for(question of g.questions;track $index){<li>{{question}}</li>}</ol></details>}
