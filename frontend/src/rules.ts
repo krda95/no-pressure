@@ -30,7 +30,8 @@ export const RULES = {
 export const GUESSING_RULES = {
   team:[
     'Tryb „Tylko drużyna”: zgaduje wyłącznie drużyna osoby opisującej. Przeciwnicy słuchają i pilnują zasad.',
-    'Opisujący lub administrator wybiera „Zgadnięte +1”. Punkt otrzymuje drużyna opisującego. Pominięcie i naruszenie odejmują jej 1 punkt.'
+    'Opisujący lub administrator wybiera „Zgadnięte +1”. Punkt otrzymuje drużyna opisującego. Pominięcie i naruszenie odejmują jej 1 punkt.',
+    'Możesz też przesunąć kartę w prawo, aby zaliczyć hasło (+1), albo w lewo, aby oznaczyć naruszenie (−1). Puść kartę po wyraźnym przesunięciu; krótki gest cofa ją bez zmiany punktów. Przycisk „Pomiń” pozostaje osobną akcją.'
   ],
   all:[
     'Tryb „Wszyscy”: obie drużyny zgadują jednocześnie, także drużyna przeciwna do osoby opisującej. Punkt zdobywa drużyna, która pierwsza poda poprawną odpowiedź.',

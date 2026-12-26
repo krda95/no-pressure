@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { HoldButton } from './hold-button';
 import { SecretCard } from './secret-card';
+import { SwipeCard, CardSwipe } from './swipe-card';
 import { RULES, GUESSING_RULES } from './rules';
 
 type Team = 'yellow' | 'red';
@@ -26,7 +27,7 @@ interface Room { id:string; me:string; admin:string; players:Player[]; scores:Re
 interface Session { roomId:string; token:string }
 
 @Component({
-  selector:'app-root', imports:[FormsModule,NgTemplateOutlet,HoldButton,SecretCard], templateUrl:'./app.html',
+  selector:'app-root', imports:[FormsModule,NgTemplateOutlet,HoldButton,SecretCard,SwipeCard], templateUrl:'./app.html',
   host:{'(document:click)':'dismissRoomPopovers($event)','(document:keydown.escape)':'closeRoomPopovers()'}
 })
 class App implements OnInit, OnDestroy {
@@ -324,6 +325,16 @@ class App implements OnInit, OnDestroy {
   inviteQr(){return '/api/invite-qr?url='+encodeURIComponent(this.invite());}
   async copyInvite(){
     try{if(navigator.clipboard)await navigator.clipboard.writeText(this.invite());else{const el=document.createElement('textarea');el.value=this.invite();document.body.appendChild(el);el.select();if(!document.execCommand('copy'))throw Error();el.remove();}this.inviteCopied.set(true);setTimeout(()=>this.inviteCopied.set(false),1800);}catch{this.error.set('Skopiuj link ręcznie.');}
+  }
+  canSwipe(){
+    const g=this.game();
+    return !!g&&['taboo','letter'].includes(g.config.game_type??'taboo')&&g.config.mode==='team'
+      &&g.state==='TURN_ACTIVE'&&!!g.turn?.cardId&&(this.active()||this.admin())
+      &&this.connected()&&!this.pending()&&this.roomTab==='main'&&this.remaining()>0;
+  }
+  swipeContext(){const g=this.game();return [g?.id,g?.turn?.id,g?.turn?.cardId].join(':');}
+  swipeResolve(event:CardSwipe){
+    if(this.canSwipe()&&event.context===this.swipeContext())this.resolve(event.outcome);
   }
   resolve(outcome:string,team?:Team){
     const t=this.game()?.turn;if(!t?.cardId||this.pending()||!this.connected())return;
