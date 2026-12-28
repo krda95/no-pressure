@@ -32,6 +32,12 @@ interface Session { roomId:string; token:string }
 })
 class App implements OnInit, OnDestroy {
   revolverDraft='';
+  // Revision of the utterance on its way to the server; blocks a second submit.
+  revolverSending=signal<number|null>(null);
+  revolverTextError=signal('');
+  // When this phone first saw the AI thinking, to reassure during a long wait.
+  private aiSince=signal<number|null>(null);
+  aiSlow=computed(()=>{const since=this.aiSince();return since!==null&&this.now()-since>10;});
   room=signal<Room|null>(null);
   game=computed(()=>this.room()?.game ?? null);
   admin=computed(()=>this.room()?.me===this.room()?.admin && !!this.room());
@@ -135,17 +141,24 @@ class App implements OnInit, OnDestroy {
         // Bring everyone back when play moves on: it may be their turn or a new secret card.
         if(stage&&stage!==this.gameStage(this.game())&&this.roomTab!=='main'){this.roomTab='main';scrollTo(0,0);}
         const oldWord=this.game()?.word,newWord=msg.room.game?.word;
-        if(oldWord?.id!==newWord?.id||oldWord?.speaker!==newWord?.speaker||oldWord?.history?.length!==newWord?.history?.length)this.revolverDraft='';
+        if(oldWord?.id!==newWord?.id||oldWord?.speaker!==newWord?.speaker||oldWord?.history?.length!==newWord?.history?.length){this.revolverDraft='';this.revolverTextError.set('');}
+        if(msg.room.game?.id!==previousGameId||msg.room.game?.revision!==this.revolverSending())this.revolverSending.set(null);
+        if(!newWord?.aiPending)this.aiSince.set(null);else if(!oldWord?.aiPending||this.aiSince()===null)this.aiSince.set(Date.now()/1000);
         this.room.set(msg.room);this.connected.set(true);
         if(msg.room.game?.id!==previousGameId||msg.room.admin!==msg.room.me)this.closeRoomSettings();
         if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
         if(this.revolverPending()&&msg.room.game?.word?.id!==this.revolverPending()?.wordId)this.clearRevolverPending();
-      }else if(msg.type==='error'){this.clearPending();this.clearRevolverPending();this.error.set(msg.message);}
+      }else if(msg.type==='error'){
+        this.clearPending();this.clearRevolverPending();
+        const message=String(msg.message).startsWith('Stale')?'Gra poszła już dalej. Sprawdź, czyja jest kolej.':msg.message;
+        // An utterance is refused next to its field, not at the top of the page.
+        if(this.revolverSending()!==null){this.revolverSending.set(null);this.revolverTextError.set(message);}else this.error.set(message);
+      }
       else if(msg.type==='closed'){this.reset(msg.message);}
     };
     ws.onclose=()=>{
       if(this.ws!==ws)return;
-      this.connected.set(false);
+      this.connected.set(false);this.revolverSending.set(null);
       if(this.session()&&!this.destroyed)this.reconnect=setTimeout(()=>this.connect(),1200);
     };
   }
@@ -276,8 +289,37 @@ class App implements OnInit, OnDestroy {
   revolverCount(team:Team){return this.participantCount(team)+(this.config.ai_team===team?1:0);}
   revolverSpeakerIsBot(){return !!this.room()?.players.find(p=>p.id===this.game()?.word?.speaker)?.bot;}
   canWriteRevolver(){const w=this.game()?.word;return !!w?.speaker&&!this.revolverSpeakerIsBot()&&(this.admin()||this.room()?.me===w.speaker);}
+  // With AI the turn belongs to whoever speaks now; otherwise both partners play it aloud.
+  myRevolverTurn(){
+    const g=this.game(),w=g?.word,me=this.room()?.me;if(!g||!w)return false;
+    return g.bot?w.speaker===me:g.role==='guesser'?w.guessers[w.team]===me:w.clueGiver===me;
+  }
+  revolverTurnTitle(){
+    const g=this.game(),w=g?.word;if(!g||!w)return '';
+    if(g.bot&&!w.speaker)return this.admin()?'Oceń odpowiedź':'Prowadzący ocenia odpowiedź';
+    if(this.myRevolverTurn())return g.role==='guesser'?'Twoja kolej na odpowiedź!':'Twoja kolej na podpowiedź!';
+    return 'Kolej drużyny: '+this.label(w.team);
+  }
+  // One row per attempt, newest first, so the latest words need no scrolling.
+  revolverRows(){
+    const rows:{n:number;team:Team;from:string;clue:string;to?:string;guess?:string}[]=[];
+    for(const entry of this.game()?.word?.history??[]){
+      const last=rows[rows.length-1];
+      if(entry.kind==='guess'&&last)Object.assign(last,{to:entry.player,guess:entry.text});
+      else rows.push({n:rows.length,team:entry.team,from:entry.player,clue:entry.text});
+    }
+    return rows.reverse();
+  }
+  lastRevolverEntry(){const h=this.game()?.word?.history;return h?.[h.length-1];}
+  revolverDraftProblem(){
+    const text=this.revolverDraft.trim();
+    if(!text||this.game()?.word?.speechKind!=='clue')return '';
+    if(/\s/.test(text))return 'Wpisz tylko jedno słowo.';
+    return /\p{L}/u.test(text)?'':'Podpowiedź musi zawierać litery.';
+  }
   submitRevolverText(){
-    const g=this.game(),w=g?.word;if(!g||!w||!this.canWriteRevolver()||!this.revolverDraft.trim())return;
+    const g=this.game(),w=g?.word;if(!g||!w||!this.connected()||!this.canWriteRevolver()||this.revolverSending()!==null||!this.revolverDraft.trim()||this.revolverDraftProblem())return;
+    this.revolverTextError.set('');this.revolverSending.set(g.revision??0);
     this.send('revolverText',{gameId:g.id,revision:g.revision,wordId:w.id,text:this.revolverDraft});
   }
   revolverAction(action:string,fields:Record<string,unknown>={}){

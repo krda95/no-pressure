@@ -22,7 +22,8 @@ export const RULES = {
     'Podpowiadasz? Przytrzymaj kartę, aby zobaczyć hasło. Uważaj, kto patrzy.',
     'Nie używaj fragmentów hasła, odmian ani tłumaczeń. Nie powtarzaj podpowiedzi przy tym samym haśle.',
     'Zgadujący ma jedną odpowiedź na kolejkę. Po błędnej kolej przechodzi na przeciwników.',
-    'Odgadnięte hasło: +1. Błędy nie odejmują punktów, ale liczba prób jest ograniczona.'
+    'Odgadnięte hasło: +1. Błędy nie odejmują punktów, ale liczba prób jest ograniczona.',
+    'Gracie z AI? Podpowiedzi i odpowiedzi wpisujecie na telefonach, a wielkość liter nie ma znaczenia. Prowadzący uruchamia AI i ocenia odpowiedzi.'
   ]}
 };
 

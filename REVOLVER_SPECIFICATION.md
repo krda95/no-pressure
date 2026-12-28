@@ -188,7 +188,7 @@ Nie implementujemy testów integracyjnych na etapie MVP.
 - AI zajmuje zwykłe miejsce w drużynie i rotuje pomiędzy podpowiadaniem a zgadywaniem. Minimum 4 i maksimum 20 uczestników obejmuje AI; w jego drużynie musi być też człowiek.
 - AI istnieje tylko w tej grze. Nie ma sesji, uprawnień administratora ani udziału w innych grach.
 - W wariancie z AI każda kolejka obejmuje zapis jednej podpowiedzi, zapis jednej odpowiedzi i ocenę prowadzącego. Wpisy obu drużyn są widoczne dla wszystkich na ekranach i stanowią historię bieżącego hasła.
-- Bieżący gracz wpisuje swoją wypowiedź; prowadzący może wpisać ją za niego. Zapisanej wypowiedzi nie można zmienić. Podpowiedź ma jedno słowo, wypowiedź od 1 do 100 znaków.
+- Bieżący gracz wpisuje swoją wypowiedź; prowadzący może wpisać ją za niego. Zapisanej wypowiedzi nie można zmienić. Podpowiedź ma jedno słowo, wypowiedź od 1 do 100 znaków. Wielkość liter nie ma znaczenia.
 - Prowadzący uruchamia wypowiedź AI przyciskiem. AI odpowiada wyłącznie tekstem, tylko podczas swojej kolejki.
 - AI podpowiadające dostaje bieżące hasło i publiczną historię. AI zgadujące dostaje wyłącznie publiczną historię bieżącego hasła, swoją drużynę, rolę i język. Nie dostaje hasła ani talii. Każde zapytanie ma nowy kontekst.
 - Ocenę poprawności odpowiedzi i naruszeń zasad zachowuje prowadzący. Przed oceną musi być zapisana podpowiedź i odpowiedź. Pominięcie hasła i zakończenie gry są dostępne także podczas oczekiwania na AI.

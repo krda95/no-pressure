@@ -188,11 +188,14 @@ def record_text(game, kind, actor, text):
 
 
 def ai_context(game):
-    """Allowlist the current player's knowledge; a guessing AI never receives the card."""
+    """Allowlist the current player's knowledge; a guessing AI never receives the card.
+
+    Phones capitalize at random, so letter case is dropped from what the AI reads.
+    """
     kind, actor = expected_speaker(game)
     e.require(game.get("bot") and actor == game["bot"]["id"], "Teraz kolej człowieka")
     data = dict(role=kind, team=game["bot"]["team"], language=game["config"]["language"],
-                history=[dict(item) for item in game["word"]["history"]])
+                history=[dict(item, text=item["text"].lower()) for item in game["word"]["history"]])
     if kind == "clue":
         data["target"] = game["word"]["card"]["word"]
     return data

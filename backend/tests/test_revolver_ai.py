@@ -245,3 +245,29 @@ def test_async_response_persistence_errors_and_stale_results(monkeypatch, mode):
         else:
             assert not saved and not w["history"]
     asyncio.run(run())
+
+
+def test_letter_case_never_changes_what_the_ai_receives_or_accepts():
+    contexts = []
+    for clue in ("Żółty", "żółty", "ŻÓŁTY"):
+        r = ai_room()
+        act(r, "Skip")  # The AI now guesses. Red starts.
+        speak(r, clue, "r1")
+        speak(r, "Słońce" if clue == "Żółty" else "SŁOŃCE", "r2")
+        act(r, "Wrong")
+        speak(r, "Lato")
+        # Players still see their own spelling.
+        assert r["game"]["word"]["history"][0]["text"] == clue
+        contexts.append([item["text"] for item in revolver.ai_context(r["game"])["history"]])
+    assert contexts == [["żółty", "słońce", "lato"]] * 3
+
+    async def reply(text, target, history=()):
+        class Provider:
+            async def structured(self, instructions, data, schema):
+                return Speech(text=text)
+        return await respond(Provider(), dict(role="clue", target=target, history=list(history)))
+
+    with pytest.raises(e.RuleError, match="Repeated"):
+        asyncio.run(reply("ŻÓŁTY", "słońce", [dict(kind="clue", text="żółty")]))
+    with pytest.raises(e.RuleError, match="Invalid AI"):
+        asyncio.run(reply("SŁOŃCE", "Słońce"))

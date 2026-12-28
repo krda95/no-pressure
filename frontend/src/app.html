@@ -77,7 +77,7 @@
             <input type="number" inputmode="numeric" [min]="f.min" [max]="f.max" [attr.aria-label]="f.label" [(ngModel)]="config[f.key]" (focus)="$any($event.target).select()">
             <button class="icon-button" type="button" [attr.aria-label]="'Więcej: '+f.label" [disabled]="f.value>=f.max" (click)="config[f.key]=f.more">+</button>
           </div>}</div>
-          <label>Gracz AI<select [(ngModel)]="config.ai_team"><option [ngValue]="null">Bez AI</option><option value="yellow">AI gra z Żółtymi</option><option value="red">AI gra z Czerwonymi</option></select></label>
+          <div class="field"><span class="field-label" id="ai-team-label">Gracz AI</span><div class="segmented" role="group" aria-labelledby="ai-team-label"><button type="button" [class.selected]="!config.ai_team" [attr.aria-pressed]="!config.ai_team" (click)="config.ai_team=null">Bez AI</button>@for(t of teams;track t){<button type="button" [class.selected]="config.ai_team===t" [attr.aria-pressed]="config.ai_team===t" (click)="config.ai_team=t">{{label(t)}}</button>}</div></div>
           @if(config.ai_team){<p class="small">AI zmienia role jak każdy gracz. Wpisujcie podpowiedzi i odpowiedzi obu drużyn, aby znało przebieg gry. Wypowiedzi są widoczne dla wszystkich.</p>}
           <p class="small">Aktywni gracze{{config.ai_team?' (z AI)':''}}: Żółci {{revolverCount('yellow')}} · Czerwoni {{revolverCount('red')}}.</p>
         } @else if(step===0){
@@ -168,7 +168,7 @@
       @if(g.refilling&&g.state!=='GENERATING'){<p class="small muted" role="status">Uzupełniamy karty w tle. W zapasie: {{g.cardsRemaining}}.</p>}
       @if(g.error){<div class="error">{{g.error}} @if(admin()){<button class="secondary" (click)="send('retry')">Ponów</button>}</div>}
       @if(g.state==='GENERATING'){
-        <div class="center"><h1>{{g.error?'Nie udało się wygenerować kart':'Trwa generowanie haseł'}}</h1><p>AI przygotowuje zestaw unikalnych haseł.</p>@if(g.error&&admin()){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
+        <div class="center">@if(!g.error||g.refilling){<span class="spinner large" aria-hidden="true"></span>}<h1>{{g.error?'Nie udało się wygenerować kart':'Trwa generowanie haseł'}}</h1><p>AI przygotowuje zestaw unikalnych haseł.</p>@if(g.error&&admin()){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
       } @else if(g.state==='READY'||g.state==='BETWEEN_TURNS'){
         <div class="center"><span class="team-chip" [class]="g.next?.team">{{label(g.next?.team??'')}}</span><h1>{{name(g.next?.player??'')}}</h1>@if(nextOffline()){<p role="status">Telefon tej osoby jest rozłączony. Niech odblokuje ekran i otworzy grę@if(admin()){, albo pomiń tę turę}.</p>}@else if(!myTurn()){<p>Następny gracz opisuje hasła.</p>}
           <p class="small">{{g.config.mode==='all'?'Obie drużyny zgadują. Przyznaj punkt drużynie, która pierwsza poda poprawną odpowiedź.':'Zgaduje tylko drużyna osoby opisującej. Zgadnięte hasło daje jej 1 punkt.'}}</p>
@@ -237,17 +237,17 @@
     @if(g.state!=='WORD_ACTIVE'){<p class="small muted">Kategoria: {{categoryLabel(g.config.category)}}</p>}
     @if(g.error){<div class="error" role="alert">{{g.error}} @if(admin()){<button class="secondary" [disabled]="g.refilling" (click)="send('retry')">Ponów</button>}</div>}
     @if(g.state==='GENERATING'){
-      <div class="center"><h2>Przygotowujemy wszystkie hasła…</h2><p>Gotowe: {{g.cardsRemaining}} / {{g.config.word_count}}</p><div class="load-bar" role="progressbar" aria-label="Przygotowane hasła" aria-valuemin="0" [attr.aria-valuemax]="g.config.word_count" [attr.aria-valuenow]="g.cardsRemaining"><span [style.transform]="'scaleX('+g.cardsRemaining/(g.config.word_count||1)+')'"></span></div>@if(g.error&&admin()&&!g.refilling){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
+      <div class="center">@if(!g.error||g.refilling){<span class="spinner large" aria-hidden="true"></span>}<h2>Przygotowujemy wszystkie hasła…</h2><p>Gotowe: {{g.cardsRemaining}} / {{g.config.word_count}}</p><div class="load-bar" role="progressbar" aria-label="Przygotowane hasła" aria-valuemin="0" [attr.aria-valuemax]="g.config.word_count" [attr.aria-valuenow]="g.cardsRemaining"><span [style.transform]="'scaleX('+g.cardsRemaining/(g.config.word_count||1)+')'"></span></div>@if(g.error&&admin()&&!g.refilling){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
     }@else if(g.state==='READY'){
       <div class="center"><h2>Gotowi na Rewolwer?</h2>
       @if(admin()){<button class="primary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverStart')">Rozpocznij grę</button><button class="tertiary" (click)="preview()">{{g.preview?'Ukryj':'Podejrzyj'}} hasła</button>}@else{<p>Czekamy na administratora.</p>}</div>
       @if(g.preview){<div class="preview">@for(c of g.preview;track c.id){<div><b>{{c.word}}</b></div>}</div>}
     }@else if(g.state==='WORD_ACTIVE'){
       @let w=g.word;
-      @let mine=g.role==='guesser'?w.guessers[w.team]===room()?.me:w.clueGiver===room()?.me;
+      @let mine=myRevolverTurn();
       <div class="spy-status revolver-status"><span>{{g.role==='guesser'?'Zgadujesz':g.role==='clue'?'Podpowiadasz':admin()?'Prowadzisz':'Obserwujesz'}}</span><span class="small muted">Ta gra: <b><span class="sr-only">Żółci </span>{{num(g.scores.yellow)}}<span aria-hidden="true"> : </span><span class="sr-only">, Czerwoni </span>{{num(g.scores.red)}}</b></span></div>
       <div class="revolver-turn" [class.mine]="mine" [style.--turn-accent]="w.team==='red'?'var(--red-text)':'var(--yellow)'" role="status">
-        @for(k of [w.id+w.clueGiver+w.team+w.remaining.yellow+'/'+w.remaining.red];track k){<div class="turn-in"><strong>{{mine?(g.role==='guesser'?'Twoja kolej na odpowiedź!':'Twoja kolej na podpowiedź!'):'Kolej drużyny: '+label(w.team)}}</strong>
+        @for(k of [w.id+w.clueGiver+w.team+w.remaining.yellow+'/'+w.remaining.red+(w.speaker??'')];track k){<div class="turn-in"><strong>{{revolverTurnTitle()}}</strong>@if(lastRevolverEntry();as last){<span class="sr-only">{{last.kind==='clue'?'Podpowiedź':'Odpowiedź'}} od {{name(last.player)}}: {{last.text}}.</span>}
         <p><b>{{name(w.clueGiver)}}</b><span aria-hidden="true"> → </span><span class="sr-only"> podpowiada, zgaduje </span><b>{{name(w.guessers[w.team])}}</b></p>@if(w.upcoming;as next){<p class="revolver-next"><span class="team-dot" [class]="next.team" aria-hidden="true"></span>Potem: {{name(next.clueGiver)}}<span aria-hidden="true"> → </span><span class="sr-only"> podpowiada, zgaduje </span>{{name(w.guessers[next.team])}}</p>}</div>}
       </div>
       <div class="personal-card" [class.own-yellow]="myTeam()==='yellow'" [class.own-red]="myTeam()==='red'">
@@ -255,35 +255,42 @@
       @for(k of [w.id];track k){<div class="revolver-card card-in" [class]="revolverPending()?.wordId===w.id?'leave-'+revolverPending()?.outcome:''">
         @if(w.card&&g.role==='clue'){<app-secret-card [contextKey]="w.id" [title]="w.card.word" hint="Podpowiedź: jedno słowo."/>}
         @else if(w.card){<div class="secret"><span>HASŁO</span><h1>{{w.card.word}}</h1><p>Podpowiedź: jedno słowo.</p></div>}
-        @else{<div class="secret placeholder"><h2>{{g.role==='guesser'?'Odgaduj hasło!':'Hasło jest ukryte'}}</h2><p>{{g.role==='guesser'?'Słuchaj podpowiedzi obu drużyn. Masz jedną odpowiedź w swojej kolejce.':'Obserwujesz rozgrywkę.'}}</p>@if(admin()&&g.role!=='guesser'){<button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverReveal')">Pokaż hasło</button>}</div>}
+        @else{<div class="secret placeholder"><h2>{{g.role==='guesser'?'Odgaduj hasło!':'Hasło jest ukryte'}}</h2><p>{{g.role==='guesser'?(g.bot?'Czytaj':'Słuchaj')+' podpowiedzi obu drużyn. Masz jedną odpowiedź w swojej kolejce.':'Obserwujesz rozgrywkę.'}}</p>@if(admin()&&g.role!=='guesser'){<button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverReveal')">Pokaż hasło</button>}</div>}
       </div>}
       </div>
-      <div class="revolver-tries" role="group" aria-label="Pozostałe próby">@for(t of teams;track t){<div [class.current]="w.team===t" [style.--turn-accent]="t==='red'?'var(--red-text)':'var(--yellow)'"><span class="team-dot" [class]="t"></span><span class="sr-only">{{label(t)}}, zgaduje </span><span class="nick">{{name(w.guessers[t])}}</span><span>Próby <b>{{w.remaining[t]}}</b> / {{g.config.max_attempts}}</span></div>}</div>
-      <p class="small muted revolver-category">Kategoria: {{categoryLabel(g.config.category)}}</p>
       @if(g.bot){
         <section class="revolver-conversation" aria-labelledby="conversation-title">
           <h3 id="conversation-title">Rozmowa przy tym haśle</h3>
-          <p class="small muted">Wpisujcie podpowiedzi i odpowiedzi obu drużyn. Prowadzący może wpisać wypowiedź za gracza. Po odpowiedzi ocenia wynik.</p>
-          <ol class="revolver-history" aria-live="polite" aria-relevant="additions">@for(entry of w.history??[];track $index){
-            <li><span class="team-dot" [class]="entry.team" aria-hidden="true"></span><span><b>{{name(entry.player)}}</b><small>{{entry.kind==='clue'?'Podpowiedź':'Odpowiedź'}} · {{label(entry.team)}}</small></span><strong>{{entry.text}}</strong></li>
+          <ol class="revolver-history" reversed>@for(row of revolverRows();track row.n){
+            <li><span class="team-dot" [class]="row.team" aria-hidden="true"></span><span class="revolver-words"><span class="sr-only">{{label(row.team)}}, podpowiedź: </span><strong>{{row.clue}}</strong><span aria-hidden="true"> → </span>@if(row.guess){<span class="sr-only">, odpowiedź: </span><strong class="entry-in">{{row.guess}}</strong>}@else{<span class="muted">…</span>}</span><small>{{name(row.from)}}@if(row.to){<span aria-hidden="true"> → </span><span class="sr-only">, </span>{{name(row.to)}}}</small></li>
           }@empty{<li class="small muted">Czekamy na pierwszą podpowiedź.</li>}</ol>
-          @if(w.aiError){<p class="error" role="alert">{{w.aiError}}</p>}
-          @if(w.speaker){
-            <p role="status">{{name(w.speaker)}} · {{w.speechKind==='clue'?'podpowiada jednym słowem':'zgaduje'}}</p>
-            @if(revolverSpeakerIsBot()){
-              @if(w.aiPending){<p role="status">AI myśli…</p>}
-              @else if(admin()){<button class="primary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverAI',{wordId:w.id})">{{w.aiError?'Ponów wypowiedź AI':'Poproś AI o '+(w.speechKind==='clue'?'podpowiedź':'odpowiedź')}}</button>}
-              @else{<p class="small muted">Prowadzący uruchomi wypowiedź AI.</p>}
-            }@else if(canWriteRevolver()){
-              <form (ngSubmit)="submitRevolverText()"><label>{{w.speechKind==='clue'?'Podpowiedź — jedno słowo':'Jedna odpowiedź'}}<input name="revolverText" [(ngModel)]="revolverDraft" maxlength="100" autocomplete="off" [disabled]="!connected()"></label><button class="primary" type="submit" [disabled]="!connected()||!revolverDraft.trim()">Zapisz {{w.speechKind==='clue'?'podpowiedź':'odpowiedź'}}</button></form>
-            }
-          }@else{<p role="status">Czekamy na ocenę odpowiedzi przez prowadzącego.</p>}
+          @if(!admin()&&revolverSpeakerIsBot()&&!w.aiPending){<p class="small muted">Prowadzący uruchomi wypowiedź AI.</p>}
         </section>
       }
+      <div class="revolver-tries" role="group" aria-label="Pozostałe próby">@for(t of teams;track t){<div [class.current]="w.team===t" [style.--turn-accent]="t==='red'?'var(--red-text)':'var(--yellow)'"><span class="team-dot" [class]="t"></span><span class="sr-only">{{label(t)}}, zgaduje </span><span class="nick">{{name(w.guessers[t])}}</span><span>Próby <b>{{w.remaining[t]}}</b> / {{g.config.max_attempts}}</span></div>}</div>
+      <p class="small muted revolver-category">Kategoria: {{categoryLabel(g.config.category)}}</p>
       @if(admin()){
         <details><summary>Korekta punktów</summary><div class="field-grid">@for(t of teams;track t){<div class="spy-team-score"><b>{{label(t)}}</b><div class="spy-score-actions"><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverScore',{team:t,delta:-1})">−1</button><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverScore',{team:t,delta:1})">+1</button></div></div>}</div></details>
-        <div class="turn-actions"><button class="correct" [disabled]="!connected()||revolverLocked()||(g.bot&&!w.answerReady)" (click)="revolverAction('revolverCorrect')">✓ Odgadnięto · {{label(w.team)}} +1</button><div class="revolver-judge"><button class="secondary" [disabled]="!connected()||revolverLocked()||(g.bot&&!w.answerReady)" (click)="revolverAction('revolverWrong')">Błędna odpowiedź</button><app-hold-button label="Pomiń hasło" doneLabel="Pomijam…" [quiet]="true" [disabled]="!connected()||revolverLocked()" [contextKey]="w.id+':'+g.revision" (held)="revolverAction('revolverSkip')"/></div></div>
       }
+      @let writing=g.bot&&canWriteRevolver();
+      @if(admin()||writing||w.aiPending||w.aiError){<div class="turn-actions">
+        @if(w.aiError){<p class="error" role="alert">{{w.aiError}}</p>}
+        @if(writing){
+          @let problem=revolverDraftProblem()||revolverTextError();
+          <form id="revolver-form" class="revolver-form" (ngSubmit)="submitRevolverText()">
+            <label for="revolver-text">{{mine?(w.speechKind==='clue'?'Twoja podpowiedź':'Twoja odpowiedź'):(w.speechKind==='clue'?'Podpowiedź gracza ':'Odpowiedź gracza ')+name(w.speaker)}}</label>
+            <span id="revolver-text-help" class="small" [class.field-problem]="problem" aria-live="polite">{{problem||(w.speechKind==='clue'?'Jedno słowo':'Jedna odpowiedź')}}</span>
+            <input id="revolver-text" name="revolverText" [(ngModel)]="revolverDraft" (ngModelChange)="revolverTextError.set('')" maxlength="100" autocomplete="off" autocapitalize="none" enterkeyhint="send" aria-describedby="revolver-text-help" [attr.aria-invalid]="!!problem" [disabled]="!connected()">
+          </form>
+        }@else if(admin()&&!w.speaker){<button class="correct" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverCorrect')">✓ Odgadnięto · {{label(w.team)}} +1</button>}
+        @if(admin()||writing||w.aiPending){<div class="revolver-judge" [class.solo]="!admin()">
+          @if(writing){<button class="primary" type="submit" form="revolver-form" [disabled]="!connected()||revolverSending()!==null||!revolverDraft.trim()||!!revolverDraftProblem()">{{revolverSending()!==null?'Zapisuję…':mine?'Zapisz':'Zapisz za: '+name(w.speaker)}}</button>}
+          @else if(w.aiPending){<p class="ai-wait" role="status"><span class="spinner" aria-hidden="true"></span><span>AI myśli…@if(aiSlow()){<small>To trwa dłużej niż zwykle.</small>}</span></p>}
+          @else if(g.bot&&w.speaker){<button class="primary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverAI',{wordId:w.id})">{{w.aiError?'Ponów wypowiedź AI':'Poproś AI o '+(w.speechKind==='clue'?'podpowiedź':'odpowiedź')}}</button>}
+          @else{<button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverWrong')">Błędna odpowiedź</button>}
+          @if(admin()){<app-hold-button label="Pomiń hasło" doneLabel="Pomijam…" [quiet]="true" [disabled]="!connected()||revolverLocked()" [contextKey]="w.id+':'+g.revision" (held)="revolverAction('revolverSkip')"/>}
+        </div>}
+      </div>}
     }@else if(g.state==='GAME_FINISHED'){
       <div class="center"><h1>{{winner(g.scores)}}</h1><p>Koniec gry! Rozegrane hasła: {{g.summary?.completedWords}} / {{g.config.word_count}}</p><p>Wynik tej gry: <b>Żółci {{num(g.scores.yellow)}}</b> · <b>Czerwoni {{num(g.scores.red)}}</b></p><p class="small">Na górze ekranu widać łączny wynik pokoju.</p>@if(g.summary?.endedEarly){<p>Gra zakończona wcześniej.</p>}</div>
       @if(admin()){<button class="primary" (click)="send('lobby')">Wróć do lobby</button>}
@@ -317,7 +324,7 @@
     <div class="section-head"><h2 id="spy-game-title">Szpieg</h2><span class="muted">Runda {{g.roundNumber}} / {{g.config.rounds}}</span></div>
     @if(g.error){<div class="error" role="alert">{{g.error}} @if(admin()){<button class="secondary" [disabled]="g.refilling" (click)="send('retry')">Ponów</button>}</div>}
     @if(g.state==='GENERATING'){
-      <div class="center"><h2>{{g.error?'Zestaw nie jest jeszcze gotowy':'Przygotowujemy lokalizacje i pytania…'}}</h2><p>AI przygotowuje treści na całą grę.</p>@if(g.error&&admin()&&!g.refilling){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
+      <div class="center">@if(!g.error||g.refilling){<span class="spinner large" aria-hidden="true"></span>}<h2>{{g.error?'Zestaw nie jest jeszcze gotowy':'Przygotowujemy lokalizacje i pytania…'}}</h2><p>AI przygotowuje treści na całą grę.</p>@if(g.error&&admin()&&!g.refilling){<button class="secondary" (click)="send('cancel')">Wróć do lobby</button>}</div>
     }@else if(g.state==='READY'){
       <div class="center"><h2>Gotowi na pierwszą rundę?</h2><p>Każdy dostanie prywatną kartę. Odsłaniaj ją tak, by nikt inny nie widział.</p>@if(admin()){<button class="primary" (click)="spyAction('spyNext')">Rozpocznij rundę</button>}@else{<p>Czekamy na administratora.</p>}</div>
     }@else if(g.state==='ROUND_ACTIVE'){
