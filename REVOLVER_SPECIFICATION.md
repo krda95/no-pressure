@@ -1,4 +1,6 @@
 Rewolwer – specyfikacja implementacji MVP
+
+Aktualizacja 2026-12-28: opcjonalny tekstowy gracz AI opisany w punkcie 17 rozszerza pierwotne MVP. Zapisy o wyłącznie ustnej komunikacji i braku historii dotyczą gry bez AI.
 1. Cel
 Dodanie nowego trybu gry Rewolwer (Revolver) do istniejącej aplikacji imprezowej. Należy wykorzystać istniejące mechanizmy zarządzania pokojami, drużynami, graczami, administratorem, generowaniem haseł przez AI oraz punktacją.
 
@@ -180,3 +182,16 @@ Nie implementujemy testów integracyjnych na etapie MVP.
 - Nie duplikować logiki zarządzania pokojami, drużynami i punktacją.
 - Nie wprowadzać zbędnych zmian architektonicznych ani funkcjonalności wykraczających poza MVP.
 - Nie zmieniać zasad pozostałych trybów gry.
+
+17. Opcjonalny gracz AI — komunikacja tekstowa
+- W konfiguracji można dodać jednego gracza AI do Żółtych lub Czerwonych. Domyślnie gra pozostaje bez AI.
+- AI zajmuje zwykłe miejsce w drużynie i rotuje pomiędzy podpowiadaniem a zgadywaniem. Minimum 4 i maksimum 20 uczestników obejmuje AI; w jego drużynie musi być też człowiek.
+- AI istnieje tylko w tej grze. Nie ma sesji, uprawnień administratora ani udziału w innych grach.
+- W wariancie z AI każda kolejka obejmuje zapis jednej podpowiedzi, zapis jednej odpowiedzi i ocenę prowadzącego. Wpisy obu drużyn są widoczne dla wszystkich na ekranach i stanowią historię bieżącego hasła.
+- Bieżący gracz wpisuje swoją wypowiedź; prowadzący może wpisać ją za niego. Zapisanej wypowiedzi nie można zmienić. Podpowiedź ma jedno słowo, wypowiedź od 1 do 100 znaków.
+- Prowadzący uruchamia wypowiedź AI przyciskiem. AI odpowiada wyłącznie tekstem, tylko podczas swojej kolejki.
+- AI podpowiadające dostaje bieżące hasło i publiczną historię. AI zgadujące dostaje wyłącznie publiczną historię bieżącego hasła, swoją drużynę, rolę i język. Nie dostaje hasła ani talii. Każde zapytanie ma nowy kontekst.
+- Ocenę poprawności odpowiedzi i naruszeń zasad zachowuje prowadzący. Przed oceną musi być zapisana podpowiedź i odpowiedź. Pominięcie hasła i zakończenie gry są dostępne także podczas oczekiwania na AI.
+- Błąd AI pozwala ponowić próbę lub pominąć hasło. Spóźniona odpowiedź nie może zostać dopisana po zmianie hasła, zakończeniu gry ani zastąpieniu zapytania.
+- Po zmianie hasła historia tekstowa jest czyszczona. Odświeżenie strony zachowuje bieżącą historię i role.
+- Bez mikrofonu, syntezy mowy i automatycznego sędziowania.

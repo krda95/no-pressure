@@ -271,6 +271,8 @@ def snapshot(room, pid, now=None):
             "serverTime": now if now is not None else time.time()}
     if revolver.is_revolver(g):
         data["game"] = revolver.snapshot(g, pid, admin)
+        if g.get("bot"):
+            data["players"].append(dict(g["bot"]))
         return data
     if spy.is_spy(g):
         data["game"] = spy.snapshot(g, pid, admin)

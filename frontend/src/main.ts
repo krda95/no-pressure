@@ -12,17 +12,17 @@ type RoomTab = 'main' | 'players' | 'results';
 type GameId = 'taboo' | 'letter' | 'spy' | 'revolver';
 type GameChoice = GameId | 'random';
 interface GameOption { id:GameId; name:string; available:boolean }
-interface Player { id:string; nickname:string; team:Team|'neutral'; connected:boolean; waiting:boolean }
+interface Player { id:string; nickname:string; team:Team|'neutral'; connected:boolean; waiting:boolean; bot?:boolean }
 interface Card { id:string; word:string; forbidden_words?:string[] }
 interface Attempt { card:Card; outcome:string; points:number; team:Team; corrections:unknown[] }
 interface Slot { id:string; player:string; playerName:string; team:Team; round:number }
 interface Turn extends Slot { remaining:number; deadline:number|null; waiting:boolean; adminRevealed:boolean; scores?:Record<Team,number>; card?:Card; cardId?:string; attempts?:Attempt[] }
-interface Config { game_type?:GameId; word_count?:number; max_attempts?:number; yellow_spies?:number; red_spies?:number; admin_playing?:boolean; allowed_letter?:string; rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
+interface Config { ai_team?:Team|null; game_type?:GameId; word_count?:number; max_attempts?:number; yellow_spies?:number; red_spies?:number; admin_playing?:boolean; allowed_letter?:string; rounds:number; duration:number; category:string; difficulty:string; language:string; mode:string }
 interface SpyPlayer { id:string; nickname:string; team:Team; eliminated:boolean; role?:'spy'|'regular' }
 interface SpyRound { id:string; round:number; location:string; scores:Record<Team,number>; players:SpyPlayer[] }
-interface RevolverWord { id:string; team:Team; guessers:Record<Team,string>; clueGiver:string; upcoming?:{team:Team;clueGiver:string}|null; remaining:Record<Team,number>; card?:Card }
+interface RevolverWord { id:string; team:Team; guessers:Record<Team,string>; clueGiver:string; upcoming?:{team:Team;clueGiver:string}|null; remaining:Record<Team,number>; card?:Card; history?:{kind:'clue'|'guess';player:string;team:Team;text:string}[]; speaker?:string|null; speechKind?:'clue'|'guess'|null; aiPending?:boolean; aiError?:string|null; answerReady?:boolean }
 interface Summary { completedWords?:number; spyRounds?:SpyRound[]; completedRounds?:number; id:string; config:Config; scores:Record<Team,number>; turns:Turn[]; endedEarly?:boolean }
-interface Game { revision?:number; role?:'guesser'|'clue'|'spectator'; word?:RevolverWord; roundNumber?:number; roundId?:string|null; participation?:'active'|'eliminated'|'spectator'; privateCard?:{role:'spy'|'regular';location?:string}; participants?:SpyPlayer[]; questions?:string[]; lastScore?:{team:Team;delta:number}|null; roundSummary?:SpyRound; id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
+interface Game { bot?:Player; revision?:number; role?:'guesser'|'clue'|'spectator'; word?:RevolverWord; roundNumber?:number; roundId?:string|null; participation?:'active'|'eliminated'|'spectator'; privateCard?:{role:'spy'|'regular';location?:string}; participants?:SpyPlayer[]; questions?:string[]; lastScore?:{team:Team;delta:number}|null; roundSummary?:SpyRound; id:string; config:Config; state:string; plan:Slot[]; index:number; error:string|null; refilling:boolean; cardsRemaining:number; scores:Record<Team,number>; turn:Turn|null; next:Slot|null; preview?:Card[]; summary?:Summary }
 interface Room { id:string; me:string; admin:string; players:Player[]; scores:Record<Team,number>; games:Summary[]; game:Game|null; serverTime:number }
 interface Session { roomId:string; token:string }
 
@@ -31,6 +31,7 @@ interface Session { roomId:string; token:string }
   host:{'(document:click)':'dismissRoomPopovers($event)','(document:keydown.escape)':'closeRoomPopovers()'}
 })
 class App implements OnInit, OnDestroy {
+  revolverDraft='';
   room=signal<Room|null>(null);
   game=computed(()=>this.room()?.game ?? null);
   admin=computed(()=>this.room()?.me===this.room()?.admin && !!this.room());
@@ -133,6 +134,8 @@ class App implements OnInit, OnDestroy {
         const stage=this.gameStage(msg.room.game);
         // Bring everyone back when play moves on: it may be their turn or a new secret card.
         if(stage&&stage!==this.gameStage(this.game())&&this.roomTab!=='main'){this.roomTab='main';scrollTo(0,0);}
+        const oldWord=this.game()?.word,newWord=msg.room.game?.word;
+        if(oldWord?.id!==newWord?.id||oldWord?.speaker!==newWord?.speaker||oldWord?.history?.length!==newWord?.history?.length)this.revolverDraft='';
         this.room.set(msg.room);this.connected.set(true);
         if(msg.room.game?.id!==previousGameId||msg.room.admin!==msg.room.me)this.closeRoomSettings();
         if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
@@ -207,7 +210,7 @@ class App implements OnInit, OnDestroy {
     this.send('setup',{config:{...this.config,category:this.category==='custom'?this.customCategory.trim():this.category}});
     this.showSetup=false;
   }
-  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.config.game_type=this.chosenGame()!.id as GameId;this.config.allowed_letter??='P';this.config.word_count??=20;this.config.max_attempts??=5;this.config.yellow_spies??=1;this.config.red_spies??=1;this.config.admin_playing??=this.room()?.players.find(p=>p.id===this.room()?.me)?.team!=='neutral';this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.config.game_type=this.chosenGame()!.id as GameId;this.config.allowed_letter??='P';this.config.word_count??=20;this.config.max_attempts??=5;this.config.ai_team??=null;this.config.yellow_spies??=1;this.config.red_spies??=1;this.config.admin_playing??=this.room()?.players.find(p=>p.id===this.room()?.me)?.team!=='neutral';this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
   chosenGame(){return this.selectedGame==='random'?this.drawnGame():this.games.find(g=>g.id===this.selectedGame)??null;}
   changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);this.landedSector.set(null);}
   private makeWheelSector(index:number){
@@ -265,8 +268,17 @@ class App implements OnInit, OnDestroy {
     if(!Number.isInteger(words)||words<1||words>100)return 'Ustaw od 1 do 100 haseł.';
     if(!Number.isInteger(attempts)||attempts<1||attempts>20)return 'Ustaw od 1 do 20 prób na drużynę.';
     if(c.admin_playing&&this.room()?.players.find(p=>p.id===this.room()?.admin)?.team==='neutral')return 'Wybierz drużynę w zakładce Gracze albo „Tylko prowadzę”.';
-    for(const t of this.teams)if(this.participantCount(t)<2)return `${this.label(t)} potrzebują co najmniej 2 aktywnych graczy. Teraz: ${this.participantCount(t)}.`;
+    const total=this.teams.reduce((sum,t)=>sum+this.revolverCount(t),0);
+    if(total>20)return 'Może grać najwyżej 20 graczy, wliczając AI.';
+    for(const t of this.teams)if(this.revolverCount(t)<2)return `${this.label(t)} potrzebują co najmniej 2 aktywnych graczy. Teraz: ${this.revolverCount(t)}.`;
     return '';
+  }
+  revolverCount(team:Team){return this.participantCount(team)+(this.config.ai_team===team?1:0);}
+  revolverSpeakerIsBot(){return !!this.room()?.players.find(p=>p.id===this.game()?.word?.speaker)?.bot;}
+  canWriteRevolver(){const w=this.game()?.word;return !!w?.speaker&&!this.revolverSpeakerIsBot()&&(this.admin()||this.room()?.me===w.speaker);}
+  submitRevolverText(){
+    const g=this.game(),w=g?.word;if(!g||!w||!this.canWriteRevolver()||!this.revolverDraft.trim())return;
+    this.send('revolverText',{gameId:g.id,revision:g.revision,wordId:w.id,text:this.revolverDraft});
   }
   revolverAction(action:string,fields:Record<string,unknown>={}){
     const g=this.game();if(!g||!this.admin()||!this.connected()||this.revolverLocked())return;

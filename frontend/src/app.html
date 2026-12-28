@@ -77,7 +77,9 @@
             <input type="number" inputmode="numeric" [min]="f.min" [max]="f.max" [attr.aria-label]="f.label" [(ngModel)]="config[f.key]" (focus)="$any($event.target).select()">
             <button class="icon-button" type="button" [attr.aria-label]="'Więcej: '+f.label" [disabled]="f.value>=f.max" (click)="config[f.key]=f.more">+</button>
           </div>}</div>
-          <p class="small">Aktywni gracze: Żółci {{participantCount('yellow')}} · Czerwoni {{participantCount('red')}}.</p>
+          <label>Gracz AI<select [(ngModel)]="config.ai_team"><option [ngValue]="null">Bez AI</option><option value="yellow">AI gra z Żółtymi</option><option value="red">AI gra z Czerwonymi</option></select></label>
+          @if(config.ai_team){<p class="small">AI zmienia role jak każdy gracz. Wpisujcie podpowiedzi i odpowiedzi obu drużyn, aby znało przebieg gry. Wypowiedzi są widoczne dla wszystkich.</p>}
+          <p class="small">Aktywni gracze{{config.ai_team?' (z AI)':''}}: Żółci {{revolverCount('yellow')}} · Czerwoni {{revolverCount('red')}}.</p>
         } @else if(step===0){
           @if(config.game_type==='letter'){
             <p>Opisuj hasło wyłącznie słowami zaczynającymi się na wybraną literę. Zgadujący mogą odpowiadać bez ograniczeń.</p>
@@ -104,6 +106,7 @@
             <div><dt>Trudność</dt><dd>{{difficultyLabel(config.difficulty)}}</dd></div><div><dt>Język</dt><dd>{{config.language==='pl'?'Polski':'Angielski'}}</dd></div>
           </dl>
           @if(config.game_type!=='revolver'){<details class="rules" open><summary>Zasady wybranego trybu</summary><ng-container *ngTemplateOutlet="rulesText;context:{$implicit:config.game_type??'taboo',mode:config.mode}"/></details>}
+          @if(config.game_type==='revolver'&&config.ai_team){<p>AI · {{label(config.ai_team)}} · komunikacja tekstowa</p>}
           <p class="small">{{config.game_type==='revolver'?'Przygotujemy wszystkie hasła przed startem. Potem możesz je przejrzeć i rozpocząć grę.':'Przygotujemy hasła po rozpoczęciu gry. Może to chwilę potrwać.'}}</p>
         }
       </div>}
@@ -257,9 +260,29 @@
       </div>
       <div class="revolver-tries" role="group" aria-label="Pozostałe próby">@for(t of teams;track t){<div [class.current]="w.team===t" [style.--turn-accent]="t==='red'?'var(--red-text)':'var(--yellow)'"><span class="team-dot" [class]="t"></span><span class="sr-only">{{label(t)}}, zgaduje </span><span class="nick">{{name(w.guessers[t])}}</span><span>Próby <b>{{w.remaining[t]}}</b> / {{g.config.max_attempts}}</span></div>}</div>
       <p class="small muted revolver-category">Kategoria: {{categoryLabel(g.config.category)}}</p>
+      @if(g.bot){
+        <section class="revolver-conversation" aria-labelledby="conversation-title">
+          <h3 id="conversation-title">Rozmowa przy tym haśle</h3>
+          <p class="small muted">Wpisujcie podpowiedzi i odpowiedzi obu drużyn. Prowadzący może wpisać wypowiedź za gracza. Po odpowiedzi ocenia wynik.</p>
+          <ol class="revolver-history" aria-live="polite" aria-relevant="additions">@for(entry of w.history??[];track $index){
+            <li><span class="team-dot" [class]="entry.team" aria-hidden="true"></span><span><b>{{name(entry.player)}}</b><small>{{entry.kind==='clue'?'Podpowiedź':'Odpowiedź'}} · {{label(entry.team)}}</small></span><strong>{{entry.text}}</strong></li>
+          }@empty{<li class="small muted">Czekamy na pierwszą podpowiedź.</li>}</ol>
+          @if(w.aiError){<p class="error" role="alert">{{w.aiError}}</p>}
+          @if(w.speaker){
+            <p role="status">{{name(w.speaker)}} · {{w.speechKind==='clue'?'podpowiada jednym słowem':'zgaduje'}}</p>
+            @if(revolverSpeakerIsBot()){
+              @if(w.aiPending){<p role="status">AI myśli…</p>}
+              @else if(admin()){<button class="primary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverAI',{wordId:w.id})">{{w.aiError?'Ponów wypowiedź AI':'Poproś AI o '+(w.speechKind==='clue'?'podpowiedź':'odpowiedź')}}</button>}
+              @else{<p class="small muted">Prowadzący uruchomi wypowiedź AI.</p>}
+            }@else if(canWriteRevolver()){
+              <form (ngSubmit)="submitRevolverText()"><label>{{w.speechKind==='clue'?'Podpowiedź — jedno słowo':'Jedna odpowiedź'}}<input name="revolverText" [(ngModel)]="revolverDraft" maxlength="100" autocomplete="off" [disabled]="!connected()"></label><button class="primary" type="submit" [disabled]="!connected()||!revolverDraft.trim()">Zapisz {{w.speechKind==='clue'?'podpowiedź':'odpowiedź'}}</button></form>
+            }
+          }@else{<p role="status">Czekamy na ocenę odpowiedzi przez prowadzącego.</p>}
+        </section>
+      }
       @if(admin()){
         <details><summary>Korekta punktów</summary><div class="field-grid">@for(t of teams;track t){<div class="spy-team-score"><b>{{label(t)}}</b><div class="spy-score-actions"><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverScore',{team:t,delta:-1})">−1</button><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverScore',{team:t,delta:1})">+1</button></div></div>}</div></details>
-        <div class="turn-actions"><button class="correct" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverCorrect')">✓ Odgadnięto · {{label(w.team)}} +1</button><div class="revolver-judge"><button class="secondary" [disabled]="!connected()||revolverLocked()" (click)="revolverAction('revolverWrong')">Błędna odpowiedź</button><app-hold-button label="Pomiń hasło" doneLabel="Pomijam…" [quiet]="true" [disabled]="!connected()||revolverLocked()" [contextKey]="w.id+':'+g.revision" (held)="revolverAction('revolverSkip')"/></div></div>
+        <div class="turn-actions"><button class="correct" [disabled]="!connected()||revolverLocked()||(g.bot&&!w.answerReady)" (click)="revolverAction('revolverCorrect')">✓ Odgadnięto · {{label(w.team)}} +1</button><div class="revolver-judge"><button class="secondary" [disabled]="!connected()||revolverLocked()||(g.bot&&!w.answerReady)" (click)="revolverAction('revolverWrong')">Błędna odpowiedź</button><app-hold-button label="Pomiń hasło" doneLabel="Pomijam…" [quiet]="true" [disabled]="!connected()||revolverLocked()" [contextKey]="w.id+':'+g.revision" (held)="revolverAction('revolverSkip')"/></div></div>
       }
     }@else if(g.state==='GAME_FINISHED'){
       <div class="center"><h1>{{winner(g.scores)}}</h1><p>Koniec gry! Rozegrane hasła: {{g.summary?.completedWords}} / {{g.config.word_count}}</p><p>Wynik tej gry: <b>Żółci {{num(g.scores.yellow)}}</b> · <b>Czerwoni {{num(g.scores.red)}}</b></p><p class="small">Na górze ekranu widać łączny wynik pokoju.</p>@if(g.summary?.endedEarly){<p>Gra zakończona wcześniej.</p>}</div>
@@ -345,7 +368,7 @@
 </ng-template>
 <ng-template #member let-p let-lobby="lobby">
   @let r=room()!;
-  @let canAct=admin()&&(lobby||(p.id!==r.me&&p.connected));
+  @let canAct=admin()&&!p.bot&&(lobby||(p.id!==r.me&&p.connected));
   <div class="member" [class.open]="openPlayer===p.id">
     <button type="button" class="member-row" [disabled]="!canAct" [attr.aria-expanded]="canAct?openPlayer===p.id:null" (click)="openPlayer=openPlayer===p.id?null:p.id">
       <span class="presence" [class.on]="p.connected" [attr.aria-label]="p.connected?'Połączony':'Rozłączony'"></span><span class="nick">{{p.nickname}}</span>

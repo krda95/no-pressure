@@ -30,6 +30,7 @@ repo = RoomRepository(Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6
 locks = defaultdict(asyncio.Lock)
 sockets = defaultdict(dict)
 tasks = {}
+ai_tasks = {}
 known = set()
 
 
@@ -75,6 +76,7 @@ class RevolverConfig(BaseModel):
     category: str = Field(min_length=1, max_length=100)
     difficulty: Literal["Easy", "Medium", "Hard", "Mixed"] = "Medium"
     language: Literal["pl", "en"] = "pl"
+    ai_team: Literal["yellow", "red"] | None = None
 
 
 def nickname(value):
@@ -107,6 +109,9 @@ async def close_room(rid, reason):
     task = tasks.pop(rid, None)
     if task:
         task.cancel()
+    ai_task = ai_tasks.pop(rid, None)
+    if ai_task:
+        ai_task[1].cancel()
 
 
 async def persist(room, activity=False):
@@ -207,7 +212,46 @@ async def spy_generation(rid, gid, config, locations, questions, used):
         await persist(room)
 
 
+async def revolver_ai(rid, gid, wid, request_id, context):
+    from .revolver_ai import respond
+    try:
+        text = await respond(OpenAIProvider(), context)
+        error = None
+    except Exception:
+        text = None
+        error = "AI nie odpowiedziało. Prowadzący może ponowić próbę lub pominąć hasło."
+    async with locks[rid]:
+        room = await repo.get(rid)
+        g = room and room.get("game")
+        w = g and g.get("word")
+        if not (g and g["id"] == gid and w and w["id"] == wid and w.get("ai_request") == request_id):
+            return
+        if error:
+            w.update(ai_request=None, ai_error=error)
+        else:
+            kind, actor = revolver.expected_speaker(g)
+            revolver.record_text(g, kind, actor, text)
+        g["revision"] += 1
+        await persist(room)
+
+
+def launch_ai(room):
+    rid, g = room["id"], room["game"]
+    w = g and g.get("word")
+    request_id = w.get("ai_request") if revolver.is_revolver(g) and w else None
+    previous = ai_tasks.get(rid)
+    if previous and previous[0] == request_id and not previous[1].done():
+        return
+    if previous:
+        previous[1].cancel()
+        ai_tasks.pop(rid, None)
+    if request_id:
+        ai_tasks[rid] = (request_id, asyncio.create_task(
+            revolver_ai(rid, g["id"], w["id"], request_id, revolver.ai_context(g))))
+
+
 def launch(room, force=False):
+    launch_ai(room)
     rid, g = room["id"], room["game"]
     if spy.is_spy(g):
         if g["state"] == "GENERATING" and g["refilling"] and (rid not in tasks or tasks[rid].done()):
@@ -248,6 +292,8 @@ async def lifespan(app):
     yield
     task.cancel()
     for t in tasks.values():
+        t.cancel()
+    for _, t in ai_tasks.values():
         t.cancel()
     await repo.client.aclose()
 

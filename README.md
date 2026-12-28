@@ -52,6 +52,7 @@ W każdej drużynie jedna osoba zgaduje, a pozostali kolejno podpowiadają jedny
 - Zgadujący i drużyna rozpoczynająca zmieniają się z kolejnymi hasłami, tak aby każdy miał swoją kolejkę. Kolejność podpowiadających biegnie dalej.
 - Prowadzący ocenia odpowiedzi, może poprawiać wynik i grać razem z pozostałymi albo tylko prowadzić.
 - Wszystkie hasła powstają przed startem. Zgadujący nie dostają hasła na telefon.
+- Przy trzech osobach możecie dodać **jednego gracza AI** do wybranej drużyny w ustawieniach Rewolweru. AI na zmianę podpowiada i zgaduje. W tym wariancie wpisujecie podpowiedzi i odpowiedzi obu drużyn; wszyscy widzą je na ekranie. Prowadzący uruchamia wypowiedzi AI i ocenia odpowiedzi.
 
 ### Szpieg
 

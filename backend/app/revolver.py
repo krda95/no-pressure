@@ -1,4 +1,4 @@
-"""Untimed verbal team game. Only the moderator changes the server-side state."""
+"""Untimed team game, optionally with one text-only AI participant."""
 from . import engine as e
 
 
@@ -11,13 +11,18 @@ def new_game(room, config):
                and p["team"] in e.TEAMS and (config["admin_playing"] or p["id"] != room["admin"])]
     e.require(not config["admin_playing"] or any(p["id"] == room["admin"] for p in players),
               "Grający administrator musi należeć do drużyny")
+    bot = None
+    if config.get("ai_team"):
+        e.require(any(p["team"] == config["ai_team"] for p in players), "AI potrzebuje partnera w drużynie")
+        bot = dict(id=e.uid(), nickname="AI", team=config["ai_team"], connected=True, waiting=False, bot=True)
+        players = [*players, bot]
     e.require(4 <= len(players) <= 20, "Rewolwer wymaga od 4 do 20 aktywnych graczy")
     queues = {t: [p["id"] for p in players if p["team"] == t] for t in e.TEAMS}
     e.require(all(len(q) >= 2 for q in queues.values()), "Każda drużyna musi mieć co najmniej 2 aktywnych graczy")
     return dict(id=e.uid(), config=config, state="GENERATING", error=None, refilling=True,
                 queue=[], queues=queues, clue_cursors=dict.fromkeys(e.TEAMS, 0),
                 index=0, word=None, turn=None, preview=False, revision=0,
-                scores=dict.fromkeys(e.TEAMS, 0))
+                scores=dict.fromkeys(e.TEAMS, 0), bot=bot)
 
 
 def guesser(queue, index):
@@ -43,6 +48,7 @@ def next_clue(game, team):
     cursor = clue_cursor(game, team)
     game["word"]["clueGiver"] = queue[cursor % len(queue)]
     game["clue_cursors"][team] = cursor + 1
+    game["word"].update(exchange=[], ai_request=None, ai_error=None)
 
 
 def team_after_wrong(game):
@@ -69,6 +75,7 @@ def start_word(game):
     game["word"] = dict(id=e.uid(), team=team, card=game["queue"].pop(0),
                         guessers={t: guesser(q, index) for t, q in game["queues"].items()},
                         attempts=dict.fromkeys(e.TEAMS, 0), revealed_to=None)
+    game["word"]["history"] = []
     game.update(state="WORD_ACTIVE", preview=False)
     next_clue(game, team)
 
@@ -83,16 +90,18 @@ def advance(game):
 
 def command(room, pid, msg):
     game = room["game"]
-    e.require(pid == room["admin"], "Administrator only")
+    action = msg.get("action")
+    if action != "revolverText":
+        e.require(pid == room["admin"], "Administrator only")
     e.require(game["id"] == msg.get("gameId"), "Stale game")
     e.require(type(msg.get("revision")) is int and msg["revision"] == game["revision"], "Stale action")
-    action = msg.get("action")
     if action == "revolverStart":
         e.require(game["state"] == "READY" and len(game["queue"]) == game["config"]["word_count"],
                   "Wszystkie hasła muszą być gotowe przed startem")
         # A participant may explicitly leave while content is being generated.
         # Locked/disconnected phones keep their place, just as in the other games.
-        queues = {t: [member for member in q if not e.player(room, member).get("left")]
+        queues = {t: [member for member in q if member == (game.get("bot") or {}).get("id")
+                     or not e.player(room, member).get("left")]
                   for t, q in game["queues"].items()}
         e.require(all(len(q) >= 2 for q in queues.values()),
                   "Każda drużyna musi mieć co najmniej 2 aktywnych graczy")
@@ -105,12 +114,28 @@ def command(room, pid, msg):
         e.require(game["state"] == "WORD_ACTIVE", "Hasło nie jest aktywne")
         word = game["word"]
         team = word["team"]
-        if action == "revolverCorrect":
+        if action in ("revolverText", "revolverAI"):
+            e.require(game.get("bot"), "AI nie uczestniczy w tej grze")
+            e.require(msg.get("wordId") == word["id"], "Stale word")
+            kind, actor = expected_speaker(game)
+            e.require(actor, "Prowadzący musi ocenić odpowiedź")
+            if action == "revolverText":
+                e.require(actor != game["bot"]["id"], "Teraz kolej AI")
+                e.require(pid == room["admin"] or pid == actor, "Teraz kolej innego gracza")
+                text = validate_text(msg.get("text"), kind)
+                record_text(game, kind, actor, text)
+            else:
+                e.require(actor == game["bot"]["id"], "Teraz kolej człowieka")
+                e.require(not word.get("ai_request"), "AI już odpowiada")
+                word.update(ai_request=e.uid(), ai_error=None)
+        elif action == "revolverCorrect":
+            require_answer(game)
             game["scores"][team] += 1
             advance(game)
         elif action == "revolverSkip":
             advance(game)
         elif action == "revolverWrong":
+            require_answer(game)
             following = team_after_wrong(game)
             word["attempts"][team] += 1
             if following is None:
@@ -130,6 +155,49 @@ def command(room, pid, msg):
     game["revision"] += 1
 
 
+def expected_speaker(game):
+    word = game["word"]
+    count = len(word.get("exchange", []))
+    if count == 0:
+        return "clue", word["clueGiver"]
+    if count == 1:
+        return "guess", word["guessers"][word["team"]]
+    return None, None
+
+
+def require_answer(game):
+    if game.get("bot"):
+        e.require(len(game["word"].get("exchange", [])) == 2, "Najpierw zapisz podpowiedź i odpowiedź")
+
+
+def validate_text(text, kind):
+    e.require(isinstance(text, str), "Wpisz wypowiedź")
+    text = " ".join(text.split())
+    e.require(0 < len(text) <= 100, "Wpisz od 1 do 100 znaków")
+    if kind == "clue":
+        e.require(len(text.split()) == 1 and any(c.isalpha() for c in text), "Podpowiedź musi być jednym słowem")
+    return text
+
+
+def record_text(game, kind, actor, text):
+    word = game["word"]
+    entry = dict(kind=kind, player=actor, team=word["team"], text=text)
+    word["history"].append(entry)
+    word["exchange"].append(entry)
+    word.update(ai_request=None, ai_error=None)
+
+
+def ai_context(game):
+    """Allowlist the current player's knowledge; a guessing AI never receives the card."""
+    kind, actor = expected_speaker(game)
+    e.require(game.get("bot") and actor == game["bot"]["id"], "Teraz kolej człowieka")
+    data = dict(role=kind, team=game["bot"]["team"], language=game["config"]["language"],
+                history=[dict(item) for item in game["word"]["history"]])
+    if kind == "clue":
+        data["target"] = game["word"]["card"]["word"]
+    return data
+
+
 def summary(game):
     return dict(id=game["id"], config=game["config"], scores=dict(game["scores"]), turns=[],
                 completedWords=game["index"], endedEarly=game.get("ended_early", False))
@@ -138,6 +206,8 @@ def summary(game):
 def snapshot(game, pid, admin):
     data = {k: game[k] for k in ("id", "config", "state", "error", "refilling", "index", "revision")}
     data.update(scores=dict(game["scores"]), turn=None, next=None, plan=[], cardsRemaining=len(game["queue"]))
+    if game.get("bot"):
+        data["bot"] = dict(game["bot"])
     word = game["word"]
     if word:
         participant = any(pid in q for q in game["queues"].values())
@@ -146,6 +216,11 @@ def snapshot(game, pid, admin):
         data["word"] = {k: word[k] for k in ("id", "team", "guessers", "clueGiver")}
         data["word"]["upcoming"] = upcoming(game)
         data["word"]["remaining"] = {t: game["config"]["max_attempts"] - a for t, a in word["attempts"].items()}
+        if game.get("bot"):
+            kind, actor = expected_speaker(game)
+            data["word"].update(history=[dict(item) for item in word["history"]],
+                                 speaker=actor, speechKind=kind, aiPending=bool(word.get("ai_request")),
+                                 aiError=word.get("ai_error"), answerReady=actor is None)
         if not guesser and (participant or admin and word["revealed_to"] == pid):
             data["word"]["card"] = dict(word["card"])
     if admin and game["preview"] and game["state"] == "READY":
