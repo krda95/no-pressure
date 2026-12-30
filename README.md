@@ -212,10 +212,22 @@ Otwórz plik `.env`, wklej klucz po `OPENAI_API_KEY=` i uruchom:
 
 Gra działa pod adresem **http://localhost:8080**. Zatrzymasz ją skrótem `Ctrl+C`.
 
+### Ikonka na macOS
+
+Nie chcesz za każdym razem otwierać Terminala? Uruchom raz:
+
+```sh
+./macos/install.sh
+```
+
+Na pulpicie pojawi się aplikacja **No Pressure**. Dwuklik włącza Dockera, uruchamia grę i otwiera ją w przeglądarce. Dopóki gracie, ikona jest w Docku. Zamknięcie aplikacji (`Cmd+Q`) zatrzymuje grę.
+
+Aplikacja korzysta z folderu projektu i Docker Desktop, więc ich nie usuwaj. Po przeniesieniu folderu uruchom `./macos/install.sh` ponownie.
+
 ## Gdy coś nie działa
 
 - **Telefon nie otwiera linku.** Sprawdź, czy jest w tym samym Wi-Fi co komputer i czy zapora nie blokuje Dockera. Sieci dla gości często nie pozwalają urządzeniom się widzieć.
-- **Zmieniliście sieć Wi-Fi.** Uruchom `./start.sh` ponownie, żeby odświeżyć adres w zaproszeniach.
+- **Zmieniliście sieć Wi-Fi.** Uruchom `./start.sh` albo aplikację No Pressure ponownie, żeby odświeżyć adres w zaproszeniach.
 - **Hasła się nie generują.** Sprawdź klucz w `.env` i środki na koncie OpenAI, uruchom grę ponownie i utwórz nowy pokój.
 - **Ktoś odświeżył stronę.** Nic nie szkodzi, wróci do gry w tym samym miejscu.
 - **Pokój zniknął.** Pokoje znikają po godzinie bez aktywności, a wyniki nie są zapisywane na stałe.

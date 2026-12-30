@@ -16,6 +16,8 @@ Open http://localhost:8080 on the laptop. `./start.sh` detects the host's LAN IP
 
 You can override detection with `LAN_IP=192.168.1.10 ./start.sh`, or set `PUBLIC_ORIGIN=http://192.168.1.10:8080` in `.env` for a fixed invite address (also works with plain `docker compose up --build`). The script respects `PORT` from `.env`; a fixed `PUBLIC_ORIGIN` must include the matching port. Without either setting or the startup script, invite links use the browser's current address. For background mode use `./start.sh -d`; stop with `docker compose down`.
 
+On macOS, `./macos/install.sh [folder]` builds a double-clickable `No Pressure.app` (Desktop by default). It is a small AppleScript launcher, not a standalone bundle: it stores this checkout's path and runs `macos/launcher.sh`, which starts Docker Desktop if needed, calls `./start.sh -d`, waits for the backend and opens the browser. Quitting it runs `docker compose stop`, which drops all rooms. State and the startup log are in `~/Library/Application Support/No Pressure`. The app is signed ad hoc, so build it on each Mac instead of sending it to others.
+
 Create a room, choose a team as admin, then use the invite link/room ID and password from the second device. Start Forbidden Words with e.g. 2 rounds, 15 seconds per turn, then confirm each review. AI generation requires an API key with access to the configured model; there is no static fallback.
 
 ## Testing

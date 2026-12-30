@@ -1,0 +1,28 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zero Presji · Portret</title>
+<style>
+*{box-sizing:border-box}body{background:#101011;color:#faf7f0;font:16px system-ui;margin:6vw auto;padding:0 5%;max-width:1220px}h1{font-size:clamp(32px,5vw,62px);letter-spacing:-.05em;margin:8px 0}strong{color:#e9a23b;text-transform:uppercase;letter-spacing:.13em;font-size:13px}p{color:#bbb;line-height:1.55}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:18px;margin-top:32px}article{background:#1c1c1e;border-radius:22px;padding:20px;text-align:center}canvas{width:100%;display:block}button,::file-selector-button{background:#e9a23b;color:#19130c;padding:12px 19px;font-weight:bold;border:0;border-radius:14px;cursor:pointer;margin-right:10px}button:disabled{opacity:.35}input{max-width:100%}body.drag{outline:2px dashed orange}
+</style>
+<strong>No Pressure</strong><h1>Zero Presji</h1>
+<p>Wybierz lub przeciągnij zdjęcie w czapce z tej rozmowy. Kadry są dopasowane do tego konkretnego zdjęcia. Plik zostaje na urządzeniu.</p>
+<input type="file" accept="image/*" aria-label="Zdjęcie w czapce"><p id="msg" role="status"></p><section></section>
+<script>
+const outline='M364 245 L363 237 Q363 234 371 232 L400 216 Q405 215 411 220 L421 228 Q439 234 458 251 L483 274 Q511 296 522 322 Q534 351 541 380 L554 420 L562 440 L568 448 L564 452 Q557 483 532 498 Q530 505 521 507 Q520 536 508 561 Q491 608 461 628 Q438 648 405 648 Q364 648 334 610 Q319 584 310 561 Q299 541 295 517 Q284 516 283 505 Q249 491 249 446 L252 421 L256 412 L269 352 L281 318 Q287 295 302 281 Q322 261 364 245 Z';
+const variants=[['Klasyczny',1.45,432],['Zbliżenie',1.81,448],['Portret z ramionami',1.16,505]];
+const portrait='M364 245 L363 237 Q363 234 371 232 L400 216 Q405 215 411 220 L421 228 Q439 234 458 251 L483 274 Q511 296 522 322 Q534 351 541 380 L554 420 L562 440 L568 448 L564 452 Q557 483 532 498 Q530 505 521 507 Q520 536 508 561  L509 572 Q570 579 603 619 L700 690 L730 920 H65 L105 730 L244 651 L308 608 L322 587 L310 561 Q299 541 295 517 Q284 516 283 505 Q249 491 249 446 L252 421 L256 412 L269 352 L281 318 Q287 295 302 281 Q322 261 364 245 Z';
+let photo;
+function disk(g,x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function render(){
+variants.forEach(([name,scale,cy],i)=>{
+const article=document.querySelectorAll('article')[i],canvas=article.querySelector('canvas'),g=canvas.getContext('2d');
+g.clearRect(0,0,1024,1024);g.save();g.scale(10.24,10.24);
+disk(g,50,50,50,'black');disk(g,50,50,45,'#d23a22');g.save();g.clip();disk(g,52.6,49,43.2,'black');g.restore();
+disk(g,50,50,38,'#e9a23b');g.save();g.clip();disk(g,47.6,50.9,36.4,'black');g.restore();g.restore();
+if(photo){g.save();if(i===2){g.beginPath();g.arc(512,512,337,0,Math.PI*2);g.clip()}
+g.translate(512,512);g.scale(scale,scale);g.translate(-406,-cy);g.clip(new Path2D(i===2?portrait:outline));g.drawImage(photo,0,0,768,1024);g.restore();article.querySelector('button').disabled=false}
+})}
+variants.forEach(([name],i)=>{let a=document.createElement('article');a.innerHTML='<canvas width="1024" height="1024"></canvas><h3>'+name+'</h3><button disabled>Zapisz PNG</button>';a.querySelector('button').onclick=()=>{let link=document.createElement('a');link.download='zero-presji-0'+(i+1)+'.png';link.href=a.querySelector('canvas').toDataURL();link.click()};document.querySelector('section').append(a)});
+async function load(file){if(!file)return;let url=URL.createObjectURL(file),img=new Image();img.src=url;try{await img.decode();if(Math.abs(img.width/img.height-.75)>.004)throw Error();photo=img;render();msg.textContent='Gotowe · PNG 1024 × 1024 px'}catch{msg.textContent='Wybierz ten sam pionowy kadr 3∶4 w formacie WebP, JPEG lub PNG.'}finally{URL.revokeObjectURL(url)}}
+document.querySelector('input').onchange=e=>load(e.target.files[0]);document.ondragover=e=>{e.preventDefault();document.body.className='drag'};document.ondragleave=()=>document.body.className='';document.ondrop=e=>{e.preventDefault();document.body.className='';load(e.dataTransfer.files[0])};render();
+const original=new Image();original.onload=()=>{if(!photo){photo=original;render();if(location.protocol==='file:'){document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const a=document.createElement('a');a.href=a.download='zero-presji-0'+(i+1)+'.png';a.click()})}}};original.src='facjata.jpeg';
+</script></html>
