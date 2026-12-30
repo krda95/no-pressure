@@ -49,6 +49,14 @@ class App implements OnInit, OnDestroy {
   offset=0;
   remaining=computed(()=>{const t=this.game()?.turn; return Math.max(0,Math.ceil(t?.deadline!=null?t.deadline-this.now()-this.offset:t?.remaining??0));});
   progress=computed(()=>{const g=this.game(),t=g?.turn;if(!g||!t)return 0;const left=t.deadline!=null?t.deadline-this.now()-this.offset:t.remaining;return Math.min(1,Math.max(0,left/(g.config.duration||1)));});
+  // The last 30% of a short turn, at most ten seconds, so the warning colour still means something.
+  urgent=computed(()=>this.remaining()<=Math.min(10,(this.game()?.config.duration??60)*.3));
+  // Turn score the admin has tapped in but the server has not confirmed yet.
+  tenTarget=signal<number|null>(null);
+  private tenTargetTimer?:ReturnType<typeof setTimeout>;
+  // A late +1 tap must not land on the review buttons that take its place.
+  reviewLocked=signal(false);
+  private reviewLockTimer?:ReturnType<typeof setTimeout>;
   active=computed(()=>this.game()?.turn?.player===this.room()?.me);
   myTurn=computed(()=>{
     const g=this.game(),me=this.room()?.me;
@@ -114,7 +122,7 @@ class App implements OnInit, OnDestroy {
       if(cached && (!this.joinId || this.joinId===cached.roomId)){this.session.set(cached);this.connect();}
     }catch{sessionStorage.removeItem('party-session');}
   }
-  ngOnDestroy(){this.destroyed=true;clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.spyLockTimer);clearTimeout(this.revolverLockTimer);clearTimeout(this.revolverPendingTimer);clearTimeout(this.reconnect);clearTimeout(this.spinTimer);this.ws?.close();}
+  ngOnDestroy(){this.destroyed=true;clearTimeout(this.tenTargetTimer);clearTimeout(this.reviewLockTimer);clearInterval(this.refresh);clearTimeout(this.pendingTimer);clearTimeout(this.spyLockTimer);clearTimeout(this.revolverLockTimer);clearTimeout(this.revolverPendingTimer);clearTimeout(this.reconnect);clearTimeout(this.spinTimer);this.ws?.close();}
   async enter(){
     this.error.set('');this.busy.set(true);
     try{
@@ -145,12 +153,18 @@ class App implements OnInit, OnDestroy {
         if(oldWord?.id!==newWord?.id||oldWord?.speaker!==newWord?.speaker||oldWord?.history?.length!==newWord?.history?.length){this.revolverDraft='';this.revolverTextError.set('');}
         if(msg.room.game?.id!==previousGameId||msg.room.game?.revision!==this.revolverSending())this.revolverSending.set(null);
         if(!newWord?.aiPending)this.aiSince.set(null);else if(!oldWord?.aiPending||this.aiSince()===null)this.aiSince.set(Date.now()/1000);
+        const oldGame=this.game(),newGame=msg.room.game;
+        if(newGame?.config.game_type==='ten_seconds'&&newGame.state==='TURN_REVIEW'&&oldGame?.state==='TURN_ACTIVE'){
+          this.reviewLocked.set(true);clearTimeout(this.reviewLockTimer);this.reviewLockTimer=setTimeout(()=>this.reviewLocked.set(false),500);
+        }
+        const phaseChanged=oldGame?.turn?.id!==newGame?.turn?.id||oldGame?.state!==newGame?.state;
         this.room.set(msg.room);this.connected.set(true);
+        if(phaseChanged||this.tenTarget()===this.serverTurnPoints())this.clearTenTarget();
         if(msg.room.game?.id!==previousGameId||msg.room.admin!==msg.room.me)this.closeRoomSettings();
         if(this.pending()&&msg.room.game?.turn?.cardId!==this.pending()?.cardId)this.clearPending();
         if(this.revolverPending()&&msg.room.game?.word?.id!==this.revolverPending()?.wordId)this.clearRevolverPending();
       }else if(msg.type==='error'){
-        this.clearPending();this.clearRevolverPending();
+        this.clearPending();this.clearRevolverPending();this.clearTenTarget();
         const message=String(msg.message).startsWith('Stale')?'Gra poszła już dalej. Sprawdź, czyja jest kolej.':msg.message;
         // An utterance is refused next to its field, not at the top of the page.
         if(this.revolverSending()!==null){this.revolverSending.set(null);this.revolverTextError.set(message);}else this.error.set(message);
@@ -159,7 +173,7 @@ class App implements OnInit, OnDestroy {
     };
     ws.onclose=()=>{
       if(this.ws!==ws)return;
-      this.connected.set(false);this.revolverSending.set(null);
+      this.connected.set(false);this.revolverSending.set(null);this.clearTenTarget();
       if(this.session()&&!this.destroyed)this.reconnect=setTimeout(()=>this.connect(),1200);
     };
   }
@@ -400,12 +414,17 @@ class App implements OnInit, OnDestroy {
     clearTimeout(this.pendingTimer);this.pendingTimer=setTimeout(()=>this.clearPending(),3000);
   }
   clearPending(){clearTimeout(this.pendingTimer);this.pending.set(null);}
-  turnPoints(){const t=this.game()?.turn;return t?.scores?.[t.team]??0;}
+  private serverTurnPoints(){const t=this.game()?.turn;return t?.scores?.[t.team]??0;}
+  turnPoints(){return this.tenTarget()??this.serverTurnPoints();}
+  private clearTenTarget(){clearTimeout(this.tenTargetTimer);this.tenTarget.set(null);}
   tenScore(delta:number){
     const g=this.game();if(!g?.turn||!this.admin()||!this.connected())return;
     if(g.state==='TURN_ACTIVE'&&(delta!==1||this.remaining()===0))return;
+    if(this.reviewLocked()||this.turnPoints()+delta<0)return;
     const actionId=Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
     this.send('tenScore',{gameId:g.id,turnId:g.turn.id,state:g.state,actionId,delta});
+    this.tenTarget.set(this.turnPoints()+delta);
+    clearTimeout(this.tenTargetTimer);this.tenTargetTimer=setTimeout(()=>this.clearTenTarget(),3000);
     navigator.vibrate?.(12);
   }
   correct(a:Attempt,points:number,team:Team){this.send('correct',{turnId:this.game()?.turn?.id,cardId:a.card.id,points,team});}

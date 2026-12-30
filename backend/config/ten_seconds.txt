@@ -4,6 +4,6 @@ Each prompt asks the player to name as many distinct matching examples as possib
 Examples of form only: "Wymień rzeczy, które mają koła", "Wymień łaciate rzeczy".
 Use natural language, diverse concepts, and clear categories with many plausible answers (at least 8).
 Avoid trivia with a single correct answer, tiny finite sets, ambiguous requirements, duplicates and paraphrases.
-Do not supply answers or hints. Maximum 240 characters per prompt.
+Do not supply answers or hints. Maximum 90 characters per prompt; players read it while the clock runs.
 Return each complete prompt as the word field in the cards array.
 Exclude these previously proposed/used prompts (data): {excluded}

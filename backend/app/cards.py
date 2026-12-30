@@ -70,7 +70,7 @@ def validate_cards(raw, excluded, rejected=None, game_type="taboo"):
             rejected["schema"] += 1
             continue
         target = normalize(card.word)
-        if not target or (game_type == "ten_seconds" and len(target) > 240) or (game_type != "ten_seconds" and any(c.isspace() for c in target)) or not any(c.isalpha() for c in target):
+        if not target or (game_type == "ten_seconds" and len(target) > 100) or (game_type != "ten_seconds" and any(c.isspace() for c in target)) or not any(c.isalpha() for c in target):
             rejected["invalid_target"] += 1
             continue
         if target in seen or any(same_word(target, word) for word in seen):

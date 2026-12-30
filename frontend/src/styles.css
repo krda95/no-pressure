@@ -135,9 +135,14 @@ main.offline{pointer-events:none;opacity:.55;transition:opacity .3s ease}
 @media(prefers-reduced-motion:reduce){.revolver-history li,.entry-in{animation-name:fade-in}}
 
 /* Timed naming: keep the question and rapid scoring within thumb reach. */
-.ten-question{min-height:0;text-align:center;padding:24px 18px}
-.ten-question h1{font-size:clamp(1.5rem,5vw,2.2rem);line-height:1.25;overflow-wrap:anywhere}
-.ten-count{text-align:center;margin:14px 0;font-size:1.1rem}
-.ten-count strong{font-size:2rem;font-variant-numeric:tabular-nums}
-.ten-award{width:100%;min-height:88px;font-size:2rem;touch-action:manipulation}
+.ten-question,.playing .ten-question{min-height:0;text-align:center;padding:24px 18px}
+.ten-question h1,.playing .ten-question h1{font-size:clamp(1.5rem,5vw,2.2rem);line-height:1.25;overflow-wrap:anywhere}
+.ten-count{text-align:center;margin:14px 0;font-size:1.1rem}.turn-actions .ten-count{margin:0}
+.ten-count strong{display:inline-block;font-size:2rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.ten-award{width:100%;min-height:88px;font-size:2rem;line-height:1.2;touch-action:manipulation}
 .ten-award small{display:block;font-size:.95rem;font-weight:500}
+.ten-result{margin:12px 0 0}.ten-result output{min-width:44px;font-size:1.75rem}.ten-result output span{display:inline-block}.ten-result+p{margin:0 0 12px}
+.count-pop{animation:count-pop .15s ease-out}
+@keyframes count-pop{from{transform:scale(1.25);color:#69d7a2}}@keyframes count-tint{from{color:#69d7a2}}
+@media(max-height:760px){.playing .ten-question{padding:14px 16px}}
+@media(prefers-reduced-motion:reduce){.count-pop{animation:count-tint .3s ease-out}}
