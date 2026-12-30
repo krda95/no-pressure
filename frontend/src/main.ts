@@ -9,7 +9,7 @@ import { RULES, GUESSING_RULES } from './rules';
 
 type Team = 'yellow' | 'red';
 type RoomTab = 'main' | 'players' | 'results';
-type GameId = 'taboo' | 'letter' | 'spy' | 'revolver';
+type GameId = 'taboo' | 'letter' | 'spy' | 'revolver' | 'ten_seconds';
 type GameChoice = GameId | 'random';
 interface GameOption { id:GameId; name:string; available:boolean }
 interface Player { id:string; nickname:string; team:Team|'neutral'; connected:boolean; waiting:boolean; bot?:boolean }
@@ -89,9 +89,10 @@ class App implements OnInit, OnDestroy {
     {id:'taboo',name:'Taboo',available:true},
     {id:'letter',name:'Gra na P',available:true},
     {id:'spy',name:'Szpieg',available:true},
-    {id:'revolver',name:'Rewolwer',available:true}
+    {id:'revolver',name:'Rewolwer',available:true},
+    {id:'ten_seconds',name:'10 sekund',available:true}
   ];
-  readonly wheelSectors=Array.from({length:12},(_,index)=>this.makeWheelSector(index));
+  readonly wheelSectors=Array.from({length:this.games.length*3},(_,index)=>this.makeWheelSector(index));
   selectedGame:GameChoice='taboo';
   drawnGame=signal<GameOption|null>(null);
   spinning=signal(false);
@@ -220,17 +221,18 @@ class App implements OnInit, OnDestroy {
   setup(){
     if(!this.chosenGame()?.available||this.spinning()||!this.configValid())return;
     this.config.allowed_letter=this.config.game_type==='letter'?this.normalizedLetter():'P';
+    if(this.config.game_type==='ten_seconds')this.config.mode='team';
     this.send('setup',{config:{...this.config,category:this.category==='custom'?this.customCategory.trim():this.category}});
     this.showSetup=false;
   }
-  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;this.config.game_type=this.chosenGame()!.id as GameId;this.config.allowed_letter??='P';this.config.word_count??=20;this.config.max_attempts??=5;this.config.ai_team??=null;this.config.yellow_spies??=1;this.config.red_spies??=1;this.config.admin_playing??=this.room()?.players.find(p=>p.id===this.room()?.me)?.team!=='neutral';this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
+  openSetup(){if(!this.chosenGame()?.available||this.spinning())return;const next=this.chosenGame()!.id;if(next!==this.config.game_type){if(next==='ten_seconds')this.config.duration=10;else if(this.config.game_type==='ten_seconds')this.config.duration=60;}this.config.game_type=next;this.config.allowed_letter??='P';this.config.word_count??=20;this.config.max_attempts??=5;this.config.ai_team??=null;this.config.yellow_spies??=1;this.config.red_spies??=1;this.config.admin_playing??=this.room()?.players.find(p=>p.id===this.room()?.me)?.team!=='neutral';this.selectRoomTab('main');this.step=0;this.stepDir='fwd';this.showSetup=true;}
   chosenGame(){return this.selectedGame==='random'?this.drawnGame():this.games.find(g=>g.id===this.selectedGame)??null;}
   changeGame(choice:GameChoice){clearTimeout(this.spinTimer);this.spinning.set(false);this.selectedGame=choice;this.drawnGame.set(null);this.landedSector.set(null);}
   private makeWheelSector(index:number){
-    const angle=index*30+15;
+    const size=360/(this.games.length*3),angle=index*size+size/2;
     const point=(degrees:number)=>{const radians=(degrees-90)*Math.PI/180;return `${(160+146*Math.cos(radians)).toFixed(3)},${(160+146*Math.sin(radians)).toFixed(3)}`;};
     return {index,game:this.games[index%this.games.length],angle,
-      path:`M160,160 L${point(index*30)} A146,146 0 0,1 ${point((index+1)*30)} Z`,
+      path:`M160,160 L${point(index*size)} A146,146 0 0,1 ${point((index+1)*size)} Z`,
       labelTransform:`translate(160,160) rotate(${angle-90}) translate(99,0)${angle>180?' rotate(180)':''}`};
   }
   spinGame(){
@@ -257,8 +259,8 @@ class App implements OnInit, OnDestroy {
   letterValid(){return this.config.game_type!=='letter'||/^[A-ZĄĆĘŁŃÓŚŹŻ]$/.test(this.normalizedLetter());}
   categoryLabel(value:string){return ({General:'Ogólne',Animals:'Zwierzęta',Food:'Jedzenie',Travel:'Podróże',Movies:'Filmy',Sports:'Sport',Science:'Nauka',Music:'Muzyka','Everyday life':'Życie codzienne'} as Record<string,string>)[value]??value;}
   difficultyLabel(value:string){return ({Easy:'Łatwy',Medium:'Średni',Hard:'Trudny',Mixed:'Mieszany'} as Record<string,string>)[value]??value;}
-  outcomeLabel(value:string){return ({correct:'Zgadnięte',skip:'Pominięte',violation:'Naruszenie',unresolved:'Nierozstrzygnięte',corrected:'Skorygowane'} as Record<string,string>)[value]??'Nieznany wynik';}
-  gameName(config:Config){return config.game_type==='revolver'?'Rewolwer':config.game_type==='spy'?'Szpieg':config.game_type==='letter'?'Gra na P':'Taboo';}
+  outcomeLabel(value:string){return ({correct:'Zgadnięte',skip:'Pominięte',violation:'Naruszenie',unresolved:'Nierozstrzygnięte',corrected:'Skorygowane',counted:'Zaliczone odpowiedzi'} as Record<string,string>)[value]??'Nieznany wynik';}
+  gameName(config:Config){return config.game_type==='ten_seconds'?'10 sekund':config.game_type==='revolver'?'Rewolwer':config.game_type==='spy'?'Szpieg':config.game_type==='letter'?'Gra na P':'Taboo';}
   myTeam(){return this.room()?.players.find(p=>p.id===this.room()?.me)?.team??'neutral';}
   participantCount(team:Team){return this.room()?.players.filter(p=>p.team===team&&!p.waiting&&(this.config.admin_playing||p.id!==this.room()?.admin)).length??0;}
   // Names the first thing to fix, or returns an empty string when the setup is valid.
@@ -398,6 +400,14 @@ class App implements OnInit, OnDestroy {
     clearTimeout(this.pendingTimer);this.pendingTimer=setTimeout(()=>this.clearPending(),3000);
   }
   clearPending(){clearTimeout(this.pendingTimer);this.pending.set(null);}
+  turnPoints(){const t=this.game()?.turn;return t?.scores?.[t.team]??0;}
+  tenScore(delta:number){
+    const g=this.game();if(!g?.turn||!this.admin()||!this.connected())return;
+    if(g.state==='TURN_ACTIVE'&&(delta!==1||this.remaining()===0))return;
+    const actionId=Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
+    this.send('tenScore',{gameId:g.id,turnId:g.turn.id,state:g.state,actionId,delta});
+    navigator.vibrate?.(12);
+  }
   correct(a:Attempt,points:number,team:Team){this.send('correct',{turnId:this.game()?.turn?.id,cardId:a.card.id,points,team});}
   num(value:number){return String(value).replace('-','−');}
   signed(value:number){return (value>0?'+':'')+this.num(value);}

@@ -11,6 +11,7 @@ Jedna osoba uruchamia grę na komputerze, reszta skanuje kod QR i gra w przeglą
 | Gra | O co chodzi | Ile osób |
 |---|---|---|
 | **Taboo** | Opisz hasło, nie używając trzech zakazanych słów. | od 2, najlepiej 4+ |
+| **10 sekund** | Wymień jak najwięcej odpowiedzi na pytanie w wyznaczonym czasie. | od 2, po 1 w drużynie |
 | **Gra na P** | Opisz hasło, używając tylko słów na wybraną literę. | od 2, najlepiej 4+ |
 | **Rewolwer** | Podpowiadaj jednym słowem. Drużyny na zmianę zgadują wspólne hasło. | od 4, po 2 w drużynie |
 | **Szpieg** | Wszyscy znają miejsce, tylko szpiedzy udają. Znajdźcie ich. | od 4 |
@@ -42,6 +43,16 @@ Masz hasło, trzy zakazane słowa i uciekający czas. Drużyna zgaduje, a Ty zal
 - Punkty liczy się tak jak w Taboo.
 
 <br clear="both">
+
+### 10 sekund
+
+„Wymień wszystkie łaciate rzeczy”. Pytanie pojawia się wszystkim równocześnie ze startem odliczania, a wskazany gracz wymienia odpowiedzi na głos.
+
+- Domyślnie masz **10 sekund**. Prowadzący może ustawić inny czas przed grą.
+- Każda poprawna, różna odpowiedź to **+1 punkt** dla Twojej drużyny. Admin zalicza ją przyciskiem; błędy i powtórzenia nie dają punktów ani kar.
+- Po turze admin może poprawić wynik przyciskami **−1 / +1**. Zatwierdzenie zamyka możliwość korekty.
+- Drużyny grają naprzemiennie, a zawodnicy rotują. Jedna runda to po jednej turze obu drużyn.
+- AI przygotowuje wszystkie pytania przed startem. Prowadzący może też grać — wtedy sam nalicza punkty podczas własnej tury.
 
 ### Rewolwer
 

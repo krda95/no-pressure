@@ -59,6 +59,13 @@ class Config(BaseModel):
         return value
 
 
+class TenSecondsConfig(Config):
+    game_type: Literal["ten_seconds"]
+    duration: int = Field(default=10, ge=5, le=int(os.getenv("MAX_TURN_SECONDS", "300")), strict=True)
+    rounds: int = Field(ge=1, le=int(os.getenv("MAX_ROUNDS", "20")), strict=True)
+    mode: Literal["team"] = "team"
+
+
 class SpyConfig(BaseModel):
     game_type: Literal["spy"]
     rounds: int = Field(ge=1, le=int(os.getenv("MAX_ROUNDS", "20")))
@@ -125,10 +132,13 @@ async def persist(room, activity=False):
 def add_cards(room, cards):
     g = room["game"]
     room["generated"].extend(normalize(c["word"]) for c in cards)
-    if revolver.is_revolver(g):
-        missing = g["config"]["word_count"] - len(g["queue"])
+    if revolver.is_revolver(g) or e.is_ten_seconds(g.get("config", {})):
+        target = g["config"]["rounds"] * 2 if e.is_ten_seconds(g.get("config", {})) else g["config"]["word_count"]
+        missing = target - len(g["queue"])
         g["queue"].extend(cards[:missing])
-        if g["state"] == "GENERATING" and len(g["queue"]) == g["config"]["word_count"]:
+        if g["state"] == "GENERATING" and len(g["queue"]) == target:
+            if e.is_ten_seconds(g.get("config", {})):
+                random.shuffle(g["queue"])
             g["state"] = "READY"
         return
     g["queue"].extend(cards)
@@ -144,13 +154,13 @@ def deck_key(config):
 
 def keep_spares(room, g):
     """Save cards nobody has seen; their words stay reserved, so throwing them away would waste both."""
-    if not spy.is_spy(g) and not revolver.is_revolver(g) and g["queue"] and not g.get("previewed"):
+    if not spy.is_spy(g) and not revolver.is_revolver(g) and not e.is_ten_seconds(g.get("config", {})) and g["queue"] and not g.get("previewed"):
         room.setdefault("spares", {}).setdefault(deck_key(g["config"]), []).extend(g["queue"])
 
 
 def use_spares(room):
     g = room["game"]
-    if spy.is_spy(g) or revolver.is_revolver(g):
+    if spy.is_spy(g) or revolver.is_revolver(g) or e.is_ten_seconds(g.get("config", {})):
         return
     g["queue"] = room.get("spares", {}).pop(deck_key(g["config"]), [])
     if len(g["queue"]) >= START_CARDS:
@@ -261,10 +271,11 @@ def launch(room, force=False):
         return
     if not g or g["state"] == "GAME_FINISHED" or (rid in tasks and not tasks[rid].done()):
         return
-    if revolver.is_revolver(g):
+    if revolver.is_revolver(g) or e.is_ten_seconds(g.get("config", {})):
         if g["state"] == "GENERATING" and (g["refilling"] or force):
             g.update(refilling=True, error=None)
-            count = g["config"]["word_count"] - len(g["queue"])
+            target = g["config"]["rounds"] * 2 if e.is_ten_seconds(g.get("config", {})) else g["config"]["word_count"]
+            count = target - len(g["queue"])
             tasks[rid] = asyncio.create_task(generation(rid, g["id"], g["config"], list(room["generated"]), count))
         return
     if g["refilling"] or (not g["error"] and len(g["queue"]) < THRESHOLD) or force:
@@ -388,6 +399,10 @@ def command(room, pid, msg):
     if spy.is_spy(g):
         e.require(action in ("close", "password", "transfer", "retry", "cancel", "lobby"),
                   "Ta akcja nie jest dostępna w grze Szpieg")
+    if g and e.is_ten_seconds(g.get("config", {})) and action == "tenScore":
+        e.require(admin, "Administrator only")
+        e.ten_score(g, pid, msg, now)
+        return
     if action == "resolve":
         e.require(g and g["turn"] and (admin or g["turn"]["player"] == pid), "Not authorized")
         e.resolve(g, pid, msg.get("turnId"), msg.get("cardId"), msg.get("outcome"), msg.get("team"), now)
@@ -431,7 +446,7 @@ def command(room, pid, msg):
         e.require(not g, "Game already exists")
         try:
             raw = msg.get("config")
-            schema = {"spy": SpyConfig, "revolver": RevolverConfig}.get(raw.get("game_type"), Config) if isinstance(raw, dict) else Config
+            schema = {"spy": SpyConfig, "revolver": RevolverConfig, "ten_seconds": TenSecondsConfig}.get(raw.get("game_type"), Config) if isinstance(raw, dict) else Config
             config = schema.model_validate(raw).model_dump()
         except ValidationError:
             raise e.RuleError("Invalid game configuration")
@@ -448,6 +463,7 @@ def command(room, pid, msg):
             keep_spares(room, g)
             room["game"] = None
         elif action == "preview":
+            e.require(not e.is_ten_seconds(g.get("config", {})), "Questions stay hidden until the turn starts")
             e.require(g["state"] == "READY", "Preview is only available before play")
             g["preview"] = not g["preview"]
             g["previewed"] = True

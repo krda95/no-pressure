@@ -12,10 +12,15 @@ from . import spy, revolver
 TEAMS = ("yellow", "red")
 CARD_POLICY = 2
 LETTER_CARD_POLICY = 3
+TEN_SECONDS_CARD_POLICY = 4
 
 
 def card_policy(config):
-    return LETTER_CARD_POLICY if config.get("game_type") == "letter" else CARD_POLICY
+    return TEN_SECONDS_CARD_POLICY if is_ten_seconds(config) else LETTER_CARD_POLICY if config.get("game_type") == "letter" else CARD_POLICY
+
+
+def is_ten_seconds(config):
+    return config.get("game_type") == "ten_seconds"
 
 
 class RuleError(ValueError):
@@ -126,6 +131,9 @@ def start_turn(game, now):
     game["preview"] = False
     game["state"] = "TURN_ACTIVE"
     issue(game, now)
+    if is_ten_seconds(game["config"]):
+        turn["attempts"].append(attempt(turn, "unresolved", turn["team"], "server"))
+        turn["scoreActions"] = []
 
 
 def pause(game, now):
@@ -155,7 +163,7 @@ def attempt(turn, outcome, team, resolver):
 def end_turn(game):
     require(game["state"] in ("TURN_ACTIVE", "TURN_PAUSED"), "No running turn")
     turn = game["turn"]
-    if turn["card"]:
+    if turn["card"] and not is_ten_seconds(game["config"]):
         turn["attempts"].append(attempt(turn, "unresolved", turn["team"], "server"))
     turn.update(card=None, revealed=False, deadline=None, waiting=False, remaining=0)
     game["state"] = "TURN_REVIEW"
@@ -169,6 +177,7 @@ def tick(game, now):
 
 
 def resolve(game, pid, turn_id, card_id, outcome, team, now):
+    require(not is_ten_seconds(game["config"]), "Use the answer counter")
     require(game["state"] == "TURN_ACTIVE", "Turn is not active")
     turn = game["turn"]
     require(now < turn["deadline"], "Turn has ended")
@@ -184,6 +193,7 @@ def resolve(game, pid, turn_id, card_id, outcome, team, now):
 
 
 def correct(game, pid, card_id, points, team):
+    require(not is_ten_seconds(game["config"]), "Use the turn score correction")
     require(game["state"] == "TURN_REVIEW", "Review is not active")
     require(type(points) is int and points in (-1, 0, 1) and team in TEAMS, "Invalid correction")
     a = next((a for a in game["turn"]["attempts"] if a["card"]["id"] == card_id), None)
@@ -191,6 +201,30 @@ def correct(game, pid, card_id, points, team):
     a["corrections"].append({"by": pid, "from": {"points": a["points"], "team": a["team"]},
                              "to": {"points": points, "team": team}})
     a.update(points=points, team=team, outcome="corrected")
+
+
+def ten_score(game, pid, msg, now):
+    require(is_ten_seconds(game["config"]), "Wrong game")
+    require(game["id"] == msg.get("gameId"), "Stale game")
+    turn = game["turn"]
+    require(turn and turn["id"] == msg.get("turnId"), "Stale turn")
+    require(game["state"] in ("TURN_ACTIVE", "TURN_REVIEW"), "Scoring is not available")
+    require(msg.get("state") == game["state"], "Stale scoring phase")
+    delta = msg.get("delta")
+    require(type(delta) is int and delta in (-1, 1), "Invalid score change")
+    if game["state"] == "TURN_ACTIVE":
+        require(delta == 1 and now < turn["deadline"], "Turn has ended or invalid correction")
+    action_id = msg.get("actionId")
+    require(isinstance(action_id, str) and 1 <= len(action_id) <= 100, "Invalid action ID")
+    require(action_id not in turn.get("scoreActions", []), "Score action already applied")
+    require(turn["attempts"], "No question was played")
+    a = turn["attempts"][0]
+    require(a["points"] + delta >= 0, "Turn score cannot be negative")
+    turn.setdefault("scoreActions", []).append(action_id)
+    if game["state"] == "TURN_REVIEW":
+        a["corrections"].append({"by": pid, "from": a["points"], "to": a["points"] + delta})
+    a["points"] += delta
+    a["outcome"] = "counted"
 
 
 def confirm(game):
@@ -216,7 +250,11 @@ def skip_unavailable(room, game):
         end_turn(game)
         for a in game["turn"]["attempts"]:
             if a["points"] != 0:
-                correct(game, room["admin"], a["card"]["id"], 0, a["team"])
+                if is_ten_seconds(game["config"]):
+                    a["corrections"].append({"by": room["admin"], "from": a["points"], "to": 0})
+                    a["points"] = 0
+                else:
+                    correct(game, room["admin"], a["card"]["id"], 0, a["team"])
     else:
         game["turn"] = dict(planned, attempts=[], card=None, remaining=0, deadline=None, waiting=False)
         game["state"] = "TURN_REVIEW"
@@ -279,11 +317,13 @@ def snapshot(room, pid, now=None):
         return data
     if g:
         t = g["turn"]
-        reveal = bool(t and g["state"] == "TURN_ACTIVE" and (t["player"] == pid or admin and t["revealed"]))
+        reveal = bool(t and g["state"] == "TURN_ACTIVE" and (is_ten_seconds(g["config"]) or t["player"] == pid or admin and t["revealed"]))
         game = {k: g[k] for k in ("id", "config", "state", "plan", "index", "error", "refilling")}
         game["scores"] = game_scores(g)
         game["cardsRemaining"] = len(g["queue"])
         game["turn"] = public_turn(t, reveal, g["state"] == "TURN_REVIEW", now)
+        if t and is_ten_seconds(g["config"]):
+            game["turn"]["scores"] = scores([t])
         game["next"] = g["plan"][g["index"]] if g["index"] < len(g["plan"]) else None
         if admin and g["preview"] and g["state"] == "READY":
             game["preview"] = g["queue"]

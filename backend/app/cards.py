@@ -65,25 +65,25 @@ def validate_cards(raw, excluded, rejected=None, game_type="taboo"):
     valid = []
     for item in raw:
         try:
-            card = (LetterCard if game_type in ("letter", "revolver") else Card).model_validate(item)
+            card = (LetterCard if game_type in ("letter", "revolver", "ten_seconds") else Card).model_validate(item)
         except ValidationError:
             rejected["schema"] += 1
             continue
         target = normalize(card.word)
-        if not target or any(c.isspace() for c in target) or not any(c.isalpha() for c in target):
+        if not target or (game_type == "ten_seconds" and len(target) > 240) or (game_type != "ten_seconds" and any(c.isspace() for c in target)) or not any(c.isalpha() for c in target):
             rejected["invalid_target"] += 1
             continue
         if target in seen or any(same_word(target, word) for word in seen):
             rejected["duplicate"] += 1
             continue
-        if game_type not in ("letter", "revolver"):
+        if game_type not in ("letter", "revolver", "ten_seconds"):
             forbidden = [normalize(w) for w in card.forbidden_words]
             if target in forbidden or not all(forbidden) or len(set(forbidden)) != 3:
                 rejected["forbidden_words"] += 1
                 continue
         seen.add(target)
         data = {"id": uid(), "word": card.word.strip()}
-        if game_type not in ("letter", "revolver"):
+        if game_type not in ("letter", "revolver", "ten_seconds"):
             data["forbidden_words"] = [w.strip() for w in card.forbidden_words]
         valid.append(data)
     return valid
@@ -96,7 +96,7 @@ class Provider(Protocol):
 
 class OpenAIProvider:
     def __init__(self, game_type="taboo"):
-        self.batch_schema = LetterBatch if game_type in ("letter", "revolver") else Batch
+        self.batch_schema = LetterBatch if game_type in ("letter", "revolver", "ten_seconds") else Batch
 
     async def structured(self, instructions, data, schema):
         from openai import AsyncOpenAI
@@ -116,7 +116,8 @@ class OpenAIProvider:
         return [card.model_dump() for card in batch.cards]
 
     async def review(self, cards, config):
-        template = "review_letter_cards.txt" if config.get("game_type") in ("letter", "revolver") else "review_cards.txt"
+        template = {"ten_seconds": "review_ten_seconds.txt", "letter": "review_letter_cards.txt",
+                    "revolver": "review_letter_cards.txt"}.get(config.get("game_type"), "review_cards.txt")
         review = await self.structured((CONFIG / template).read_text(),
             json.dumps({"language": config["language"], "category": config["category"],
                         "cards": [{"index": i, "word": c["word"], **({"forbidden_words": c["forbidden_words"]} if "forbidden_words" in c else {})}
@@ -177,7 +178,8 @@ async def generate_batch(provider, config, excluded, count, retries, on_cards=No
     errors = 0
     # Share of proposals expected to be usable; measured after each attempt.
     success = 1 if len(reserved) < MANY_USED else .35
-    template = "letter.txt" if config.get("game_type") in ("letter", "revolver") else "forbidden_words.txt"
+    template = {"ten_seconds": "ten_seconds.txt", "letter": "letter.txt",
+                "revolver": "letter.txt"}.get(config.get("game_type"), "forbidden_words.txt")
     # Quality retries are separate from transport failures, and remain bounded.
     attempts = max(1, retries) + 3
     for attempt in range(1, attempts + 1):

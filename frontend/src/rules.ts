@@ -1,5 +1,12 @@
 // Player-facing rules, shown in the lobby and until the first turn starts.
 export const RULES = {
+  ten_seconds:{intro:'Wymień jak najwięcej odpowiedzi pasujących do pytania, zanim skończy się czas.',points:[
+    'Pytanie widzą wszyscy od momentu rozpoczęcia odliczania. Odpowiada tylko wskazany gracz, bez podpowiedzi.',
+    'Administrator klika +1 za każdą poprawną, różną odpowiedź. Błędy i powtórzenia nie dają punktów ani kar.',
+    'Po turze administrator może poprawić wynik. Zatwierdzenie zamyka możliwość korekty.',
+    'Drużyny grają na zmianę, a zawodnicy rotują. Jedna runda to po jednej turze obu drużyn.',
+    'Czas ustala prowadzący przed grą, domyślnie 10 sekund. Grający administrator nalicza punkty również we własnej turze.'
+  ]},
   taboo:{intro:'Opisz hasło, nie używając trzech zakazanych słów. Masz na to ograniczony czas.',points:[
     'Jedna osoba opisuje, pozostali zgadują na głos. Hasło widzi osoba opisująca, a prowadzący może je podejrzeć.',
     'Nie używaj hasła, jego odmian ani zakazanych słów.',
