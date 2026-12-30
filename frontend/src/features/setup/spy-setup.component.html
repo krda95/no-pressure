@@ -1,0 +1,94 @@
+<section class="panel" aria-labelledby="spy-setup-title">
+  <span class="eyebrow">Nowa gra</span>
+  <h2 id="spy-setup-title">Szpieg</h2>
+  <p>
+    Wszyscy poza szpiegami znają lokalizację. Pytajcie, wskazujcie szpiegów i zgadujcie na głos.
+  </p>
+  <div class="step spy-setup">
+    <div class="field">
+      <span class="field-label">Twój udział</span>
+      <div class="choices">
+        <button
+          class="choice"
+          type="button"
+          [class.selected]="setup.config.admin_playing"
+          [attr.aria-pressed]="!!setup.config.admin_playing"
+          (click)="setup.config.admin_playing = true"
+        >
+          <b>Gram i prowadzę</b><small>Losujesz rolę jak pozostali gracze.</small>
+        </button>
+        <button
+          class="choice"
+          type="button"
+          [class.selected]="!setup.config.admin_playing"
+          [attr.aria-pressed]="!setup.config.admin_playing"
+          (click)="setup.config.admin_playing = false"
+        >
+          <b>Tylko prowadzę</b><small>Bez roli i udziału w punktacji.</small>
+        </button>
+      </div>
+    </div>
+    <div class="spy-steppers">
+      @for (f of setup.spyFields(); track f.key) {
+        @let value = setup.config[f.key] ?? 0;
+        <div class="stepper" role="group" [attr.aria-label]="f.label">
+          <div>
+            <b>{{ f.label }}</b><small>{{ f.hint }}</small>
+          </div>
+          <button
+            class="icon-button"
+            type="button"
+            [attr.aria-label]="'Mniej: ' + f.label"
+            [disabled]="value <= f.min"
+            (click)="setup.spyStep(f.key, value - 1)"
+          >
+            −
+          </button>
+          <output aria-live="polite">{{ value }}</output>
+          <button
+            class="icon-button"
+            type="button"
+            [attr.aria-label]="'Więcej: ' + f.label"
+            [disabled]="value >= f.max"
+            (click)="setup.spyStep(f.key, value + 1)"
+          >
+            +
+          </button>
+        </div>
+      }
+    </div>
+    <div class="field">
+      <span class="field-label">Język lokalizacji i pytań</span>
+      <div class="segmented">
+        @for (
+          l of [
+            ['pl', 'Polski'],
+            ['en', 'Angielski'],
+          ];
+          track l[0]
+        ) {
+          <button
+            type="button"
+            [class.selected]="setup.config.language === l[0]"
+            [attr.aria-pressed]="setup.config.language === l[0]"
+            (click)="setup.config.language = l[0]"
+          >
+            {{ l[1] }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+  <p class="spy-problem" role="status">{{ setup.spyProblem() }}</p>
+  <div class="action-footer">
+    <button class="tertiary" type="button" (click)="setup.showSetup.set(false)">Anuluj</button
+    ><button
+      class="primary"
+      type="button"
+      [disabled]="!setup.spyConfigValid() || !state.connected()"
+      (click)="setup.submit()"
+    >
+      Rozpocznij grę
+    </button>
+  </div>
+</section>

@@ -1,0 +1,91 @@
+<app-room-header />
+@if (state.room() && !state.connected()) {
+  <div class="reconnect" role="status">
+    <span class="spinner" aria-hidden="true"></span>Łączę ponownie…
+  </div>
+}
+<main
+  [class.offline]="!!state.room() && !state.connected()"
+  [attr.aria-busy]="!!state.room() && !state.connected()"
+>
+  @if (state.error()) {
+    <div class="error" role="alert">
+      {{ state.error()
+      }}<button
+        class="icon-button"
+        type="button"
+        aria-label="Zamknij komunikat"
+        (click)="state.error.set('')"
+      >
+        ×
+      </button>
+    </div>
+  }
+  @if (!state.room()) {
+    <app-entry />
+  } @else if (state.room(); as r) {
+    <div class="scoreboard" [class.slim]="state.compact() && ui.roomTab() === 'main'">
+      @for (t of state.teams; track t) {
+        <div class="score" [class]="t">
+          <span>{{ display.label(t) }}</span><strong>{{ display.num(r.scores[t]) }}</strong
+          ><small>Wynik</small>
+        </div>
+      }
+    </div>
+    <app-room-navigation />
+    <div
+      id="room-main-panel"
+      role="tabpanel"
+      aria-labelledby="room-main-tab"
+      [hidden]="ui.roomTab() !== 'main'"
+      tabindex="0"
+    >
+      @if (!state.game()) {
+        @if (state.admin() && setup.showSetup()) {
+          @if (setup.config.game_type === 'spy') {
+            <app-spy-setup />
+          } @else {
+            <app-game-setup />
+          }
+        } @else {
+          <app-lobby />
+        }
+      } @else if (state.game(); as g) {
+        @switch (g.config.game_type) {
+          @case ('spy') {
+            <app-spy-game />
+          }
+          @case ('revolver') {
+            <app-revolver-game />
+          }
+          @default {
+            <app-timed-game />
+          }
+        }
+      }
+    </div>
+    <div
+      id="room-players-panel"
+      role="tabpanel"
+      aria-labelledby="room-players-tab"
+      [hidden]="ui.roomTab() !== 'players'"
+      tabindex="0"
+    >
+      <app-players />
+    </div>
+    <div
+      id="room-results-panel"
+      role="tabpanel"
+      aria-labelledby="room-results-tab"
+      [hidden]="ui.roomTab() !== 'results'"
+      tabindex="0"
+    >
+      <app-results />
+    </div>
+    @if (!state.admin()) {
+      <footer>
+        <button class="tertiary destructive" (click)="connection.send('leave')">Opuść pokój</button>
+      </footer>
+    }
+  }
+</main>

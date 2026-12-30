@@ -1,0 +1,7 @@
+@let rule = display.ruleFor(gameId(), mode());
+<p>{{ rule.intro }}</p>
+<ul class="rules-list">
+  @for (point of rule.points; track $index) {
+    <li>{{ point }}</li>
+  }
+</ul>

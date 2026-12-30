@@ -1,0 +1,73 @@
+<dl class="summary">
+  <div>
+    <dt>Gra</dt>
+    <dd>{{ display.gameName(setup.config) }}</dd>
+  </div>
+  @if (setup.config.game_type === 'letter') {
+    <div>
+      <dt>Litera opisu</dt>
+      <dd>{{ setup.normalizedLetter() }}</dd>
+    </div>
+  }
+  @if (setup.config.game_type === 'revolver') {
+    <div>
+      <dt>Twój udział</dt>
+      <dd>{{ setup.config.admin_playing ? 'Gram i prowadzę' : 'Tylko prowadzę' }}</dd>
+    </div>
+    <div>
+      <dt>Liczba haseł</dt>
+      <dd>{{ setup.config.word_count }}</dd>
+    </div>
+    <div>
+      <dt>Próby na drużynę</dt>
+      <dd>{{ setup.config.max_attempts }}</dd>
+    </div>
+  } @else {
+    <div>
+      <dt>Rundy</dt>
+      <dd>{{ setup.config.rounds }}</dd>
+    </div>
+    <div>
+      <dt>Czas tury</dt>
+      <dd>{{ setup.config.duration }} s</dd>
+    </div>
+    @if (setup.config.game_type !== 'ten_seconds') {
+      <div>
+        <dt>Kto zgaduje</dt>
+        <dd>{{ setup.config.mode === 'all' ? 'Wszyscy' : 'Tylko drużyna' }}</dd>
+      </div>
+    }
+  }
+  <div>
+    <dt>Kategoria</dt>
+    <dd>
+      {{
+        setup.category === 'custom' ? setup.customCategory : display.categoryLabel(setup.category)
+      }}
+    </dd>
+  </div>
+  <div>
+    <dt>Trudność</dt>
+    <dd>{{ display.difficultyLabel(setup.config.difficulty) }}</dd>
+  </div>
+  <div>
+    <dt>Język</dt>
+    <dd>{{ setup.config.language === 'pl' ? 'Polski' : 'Angielski' }}</dd>
+  </div>
+</dl>
+@if (setup.config.game_type !== 'revolver') {
+  <details class="rules" open>
+    <summary>Zasady wybranego trybu</summary>
+    <app-game-rules [gameId]="setup.config.game_type ?? 'taboo'" [mode]="setup.config.mode" />
+  </details>
+}
+@if (setup.config.game_type === 'revolver' && setup.config.ai_team) {
+  <p>AI · {{ display.label(setup.config.ai_team) }} · komunikacja tekstowa</p>
+}
+<p class="small">
+  {{
+    setup.config.game_type === 'revolver'
+      ? 'Przygotujemy wszystkie hasła przed startem. Potem możesz je przejrzeć i rozpocząć grę.'
+      : 'Przygotujemy hasła po rozpoczęciu gry. Może to chwilę potrwać.'
+  }}
+</p>

@@ -1,0 +1,79 @@
+.lobby-invite {
+  margin: 0;
+}
+.room-settings-danger {
+  display: grid;
+  gap: 10px;
+}
+.room-settings-danger p {
+  margin: 0;
+}
+.secondary.destructive {
+  color: var(--red-text);
+}
+
+/* Popovers grow out of, and return to, the icon that opened them */
+.room-share-popover,
+.room-settings-popover {
+  transform-origin: calc(100% - 22px) -10px;
+}
+.pop-in {
+  animation: pop-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.pop-out {
+  pointer-events: none;
+  animation: pop-out 0.16s ease-in forwards;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-in {
+    animation-name: fade-in;
+  }
+  .pop-out {
+    animation-name: fade-out;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .turn-actions {
+    background: var(--panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #d6d6dc;
+    --line: #85858f;
+  }
+  .panel,
+  .secondary,
+  .room-share-popover,
+  .room-settings-popover {
+    border-color: var(--line);
+  }
+  .turn-actions,
+  .reconnect {
+    background: var(--panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .score small {
+    opacity: 1;
+  }
+}

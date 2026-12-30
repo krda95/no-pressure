@@ -11,3 +11,5 @@ dist/
 *.log
 .coverage
 htmlcov/
+test-results/
+playwright-report/

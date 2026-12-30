@@ -1,0 +1,96 @@
+<p>
+  Dwie drużyny na zmianę zgadują to samo hasło. Podpowiadacie jednym słowem, a odpowiedzi ocenia
+  administrator.
+</p>
+<div class="field">
+  <span class="field-label">Twój udział</span>
+  <div class="choices">
+    <button
+      class="choice"
+      type="button"
+      [class.selected]="setup.config.admin_playing"
+      [attr.aria-pressed]="!!setup.config.admin_playing"
+      (click)="setup.config.admin_playing = true"
+    >
+      <b>Gram i prowadzę</b><small>Rotujesz wraz ze swoją drużyną.</small>
+    </button>
+    <button
+      class="choice"
+      type="button"
+      [class.selected]="!setup.config.admin_playing"
+      [attr.aria-pressed]="!setup.config.admin_playing"
+      (click)="setup.config.admin_playing = false"
+    >
+      <b>Tylko prowadzę</b><small>Bez roli i udziału w rotacji.</small>
+    </button>
+  </div>
+</div>
+<div class="spy-steppers">
+  @for (f of setup.revolverFields(); track f.key) {
+    <div class="stepper" role="group" [attr.aria-label]="f.label">
+      <div>
+        <b>{{ f.label }}</b><small>{{ f.hint }}</small>
+      </div>
+      <button
+        class="icon-button"
+        type="button"
+        [attr.aria-label]="'Mniej: ' + f.label"
+        [disabled]="f.value <= f.min"
+        (click)="setup.config[f.key] = f.less"
+      >
+        −
+      </button>
+      <input
+        type="number"
+        inputmode="numeric"
+        [min]="f.min"
+        [max]="f.max"
+        [attr.aria-label]="f.label"
+        [(ngModel)]="setup.config[f.key]"
+        (focus)="$any($event.target).select()"
+      />
+      <button
+        class="icon-button"
+        type="button"
+        [attr.aria-label]="'Więcej: ' + f.label"
+        [disabled]="f.value >= f.max"
+        (click)="setup.config[f.key] = f.more"
+      >
+        +
+      </button>
+    </div>
+  }
+</div>
+<div class="field">
+  <span class="field-label" id="ai-team-label">Gracz AI</span>
+  <div class="segmented" role="group" aria-labelledby="ai-team-label">
+    <button
+      type="button"
+      [class.selected]="!setup.config.ai_team"
+      [attr.aria-pressed]="!setup.config.ai_team"
+      (click)="setup.config.ai_team = null"
+    >
+      Bez AI
+    </button>
+    @for (t of state.teams; track t) {
+      <button
+        type="button"
+        [class.selected]="setup.config.ai_team === t"
+        [attr.aria-pressed]="setup.config.ai_team === t"
+        (click)="setup.config.ai_team = t"
+      >
+        {{ display.label(t) }}
+      </button>
+    }
+  </div>
+</div>
+@if (setup.config.ai_team) {
+  <p class="small">
+    AI zmienia role jak każdy gracz. Wpisujcie podpowiedzi i odpowiedzi obu drużyn, aby znało
+    przebieg gry. Wypowiedzi są widoczne dla wszystkich.
+  </p>
+}
+<p class="small">
+  Aktywni gracze{{ setup.config.ai_team ? ' (z AI)' : '' }}: Żółci
+  {{ setup.revolverCount('yellow') }} · Czerwoni {{ setup.revolverCount('red') }}.
+</p>

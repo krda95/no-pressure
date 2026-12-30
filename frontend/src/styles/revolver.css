@@ -1,0 +1,159 @@
+/* Rewolwer: whose turn it is, then the card, with scoring always within reach */
+.secret:not(.placeholder) p {
+  color: #68645d;
+}
+.revolver-status {
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+.revolver-status > :last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.revolver-turn {
+  padding: 10px 14px;
+  margin: 0 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0f0f11;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.revolver-turn strong {
+  display: block;
+  color: var(--turn-accent);
+}
+.revolver-turn p {
+  margin: 2px 0 0;
+  color: #f5f2ee;
+}
+.revolver-turn.mine {
+  background: var(--turn-accent);
+  border-color: var(--turn-accent);
+}
+.revolver-turn.mine strong {
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.revolver-turn.mine strong,
+.revolver-turn.mine p {
+  color: #1f1608;
+}
+.turn-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  animation: fade-down 0.24s ease-out;
+}
+.turn-in strong {
+  flex-basis: 100%;
+}
+.revolver-turn .revolver-next {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.revolver-turn.mine .revolver-next {
+  color: #1f1608;
+}
+.revolver-next .team-dot {
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+}
+.revolver-turn.mine .revolver-next .team-dot {
+  box-shadow: 0 0 0 1.5px #1f1608;
+}
+.revolver-card {
+  --peek-height: 180px;
+  transition:
+    transform 0.32s cubic-bezier(0.3, 0.7, 0.4, 1),
+    opacity 0.32s ease;
+}
+.revolver-tries {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.revolver-tries > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.revolver-tries > .current {
+  border-color: var(--turn-accent);
+}
+.revolver-tries .team-dot {
+  flex: none;
+}
+.revolver-tries .nick,
+.revolver-tries b {
+  color: #f5f2ee;
+}
+.revolver-category {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.load-bar {
+  height: 6px;
+  max-width: 260px;
+  margin: 0 auto 16px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #2a2a2f;
+}
+.load-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--yellow);
+  transform-origin: left;
+  transition: transform 0.4s ease-out;
+}
+@media (max-height: 760px) {
+  .revolver-card {
+    --peek-height: 130px;
+    --peek-padding: 10px;
+  }
+}
+.revolver-judge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 16px;
+  align-items: stretch;
+  margin-top: 8px;
+}
+.revolver-judge > .secondary {
+  margin: 0;
+  padding-inline: 6px;
+}
+@media (max-width: 400px) {
+  .revolver-judge {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 10px;
+  }
+  .revolver-judge > .secondary {
+    font-size: 0.875rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-in {
+    animation-name: fade-in;
+  }
+  .load-bar span {
+    transition: none;
+  }
+}

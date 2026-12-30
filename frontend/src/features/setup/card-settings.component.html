@@ -1,0 +1,70 @@
+<div class="field">
+  <span class="field-label">Kategoria</span>
+  <div class="pills">
+    @for (c of setup.categories; track c) {
+      <button
+        type="button"
+        class="pill"
+        [class.selected]="setup.category === c"
+        [attr.aria-pressed]="setup.category === c"
+        (click)="setup.category = c"
+      >
+        {{ display.categoryLabel(c) }}
+      </button>
+    }
+    <button
+      type="button"
+      class="pill"
+      [class.selected]="setup.category === 'custom'"
+      [attr.aria-pressed]="setup.category === 'custom'"
+      (click)="setup.category = 'custom'"
+    >
+      Własna…
+    </button>
+  </div>
+</div>
+@if (setup.category === 'custom') {
+  <label
+    >Własna kategoria<input
+      maxlength="100"
+      [(ngModel)]="setup.customCategory"
+      placeholder="np. Seriale lat 90."
+  /></label>
+}
+<div class="field">
+  <span class="field-label">Trudność</span>
+  <div class="segmented">
+    @for (d of setup.difficulties; track d) {
+      <button
+        type="button"
+        [class.selected]="setup.config.difficulty === d"
+        [attr.aria-pressed]="setup.config.difficulty === d"
+        (click)="setup.config.difficulty = d"
+      >
+        {{ display.difficultyLabel(d) }}
+      </button>
+    }
+  </div>
+</div>
+<div class="field">
+  <span class="field-label">{{
+    setup.config.game_type === 'ten_seconds' ? 'Język pytań' : 'Język haseł'
+  }}</span>
+  <div class="segmented">
+    <button
+      type="button"
+      [class.selected]="setup.config.language === 'pl'"
+      [attr.aria-pressed]="setup.config.language === 'pl'"
+      (click)="setup.config.language = 'pl'"
+    >
+      Polski</button
+    ><button
+      type="button"
+      [class.selected]="setup.config.language === 'en'"
+      [attr.aria-pressed]="setup.config.language === 'en'"
+      (click)="setup.config.language = 'en'"
+    >
+      Angielski
+    </button>
+  </div>
+</div>

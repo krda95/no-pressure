@@ -1,0 +1,33 @@
+@if (state.game(); as g) {
+  <div class="field-grid">
+    @for (t of state.teams; track t) {
+      <div class="spy-team-score" role="group" [attr.aria-label]="display.label(t)">
+        <b><span class="team-dot" [class]="t"></span>{{ display.label(t) }}</b>
+        <div class="spy-score-actions">
+          @for (delta of deltas(); track delta) {
+            <button
+              class="secondary"
+              [attr.aria-label]="display.label(t) + ' ' + display.signed(delta)"
+              [disabled]="spy.locked()"
+              (click)="spy.score(t, delta)"
+            >
+              {{ display.signed(delta) }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+  <button
+    class="tertiary spy-undo"
+    type="button"
+    [disabled]="!g.lastScore"
+    (click)="spy.act('spyUndo')"
+  >
+    {{
+      g.lastScore
+        ? 'Cofnij: ' + display.label(g.lastScore.team) + ' ' + display.signed(g.lastScore.delta)
+        : 'Brak punktów do cofnięcia'
+    }}
+  </button>
+}

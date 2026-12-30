@@ -1,0 +1,80 @@
+@if (state.game(); as g) {
+  @let r = state.room()!;
+  <div class="center">
+    <span class="team-chip" [class]="g.next?.team">{{ display.label(g.next?.team ?? '') }}</span>
+    <h1>{{ state.name(g.next?.player ?? '') }}</h1>
+    @if (state.nextOffline()) {
+      <p role="status">
+        Telefon tej osoby jest rozłączony. Niech odblokuje ekran i otworzy grę
+        @if (state.admin()) {
+          , albo pomiń tę turę
+        }
+        .
+      </p>
+    } @else if (!state.myTurn()) {
+      <p>
+        {{
+          g.config.game_type === 'ten_seconds'
+            ? 'Następny gracz wymienia odpowiedzi.'
+            : 'Następny gracz opisuje hasła.'
+        }}
+      </p>
+    }
+    <p class="small">
+      {{
+        g.config.game_type === 'ten_seconds'
+          ? 'Jedno pytanie · ' +
+            g.config.duration +
+            ' sekund. Każda poprawna odpowiedź to +1 dla Twojej drużyny.'
+          : g.config.mode === 'all'
+            ? 'Obie drużyny zgadują. Przyznaj punkt drużynie, która pierwsza poda poprawną odpowiedź.'
+            : 'Zgaduje tylko drużyna osoby opisującej. Zgadnięte hasło daje jej 1 punkt.'
+      }}
+    </p>
+    @if (state.admin() || g.next?.player === r.me) {
+      <div class="turn-start">
+        <app-hold-button
+          [label]="
+            g.cardsRemaining === 0
+              ? 'Czekamy na karty…'
+              : g.next?.player === r.me
+                ? 'Rozpocznij swoją turę'
+                : 'Rozpocznij turę'
+          "
+          [disabled]="g.cardsRemaining === 0 || !state.connected() || ui.roomTab() !== 'main'"
+          [contextKey]="g.id + ':' + g.next?.id + ':' + g.next?.player"
+          (held)="timed.startTurn($event)"
+        />
+        @if (state.admin()) {
+          <button
+            class="secondary"
+            title="Pomiń niedostępnego gracza"
+            aria-label="Pomiń gracza, jeśli jest niedostępny"
+            (click)="connection.send('skipPlayer')"
+          >
+            Pomiń gracza
+          </button>
+        }
+      </div>
+    } @else {
+      <p class="muted">Czekamy, aż gracz lub administrator rozpocznie turę.</p>
+    }
+    @if (state.admin() && g.state === 'READY' && g.config.game_type !== 'ten_seconds') {
+      <button class="tertiary" (click)="timed.preview()">
+        {{ g.preview ? 'Ukryj' : 'Podejrzyj' }} karty
+      </button>
+    }
+  </div>
+  @if (g.preview) {
+    <div class="preview">
+      @for (c of g.preview; track c.id) {
+        <div>
+          <b>{{ c.word }}</b>
+          @if (c.forbidden_words; as forbidden) {
+            <p>{{ forbidden.join(' · ') }}</p>
+          }
+        </div>
+      }
+    </div>
+  }
+}

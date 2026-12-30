@@ -1,0 +1,111 @@
+@if (state.game(); as g) {
+  @let w = g.word!;@let mine = revolver.isMyTurn();@let writing = g.bot && revolver.canWrite();
+  @if (state.admin() || writing || w.aiPending || w.aiError) {
+    <div class="turn-actions">
+      @if (w.aiError) {
+        <p class="error" role="alert">{{ w.aiError }}</p>
+      }
+      @if (writing) {
+        @let problem = revolver.draftProblem() || revolver.textError();
+        <form id="revolver-form" class="revolver-form" (ngSubmit)="revolver.submitText()">
+          <label for="revolver-text">{{
+            mine
+              ? w.speechKind === 'clue'
+                ? 'Twoja podpowiedź'
+                : 'Twoja odpowiedź'
+              : (w.speechKind === 'clue' ? 'Podpowiedź gracza ' : 'Odpowiedź gracza ') +
+                state.name(w.speaker)
+          }}</label>
+          <span
+            id="revolver-text-help"
+            class="small"
+            [class.field-problem]="problem"
+            aria-live="polite"
+            >{{ problem || (w.speechKind === 'clue' ? 'Jedno słowo' : 'Jedna odpowiedź') }}</span
+          >
+          <input
+            id="revolver-text"
+            name="revolverText"
+            [(ngModel)]="revolver.draft"
+            (ngModelChange)="revolver.textError.set('')"
+            maxlength="100"
+            autocomplete="off"
+            autocapitalize="none"
+            enterkeyhint="send"
+            aria-describedby="revolver-text-help"
+            [attr.aria-invalid]="!!problem"
+            [disabled]="!state.connected()"
+          />
+        </form>
+      } @else if (state.admin() && !w.speaker) {
+        <button
+          class="correct"
+          [disabled]="!state.connected() || revolver.locked()"
+          (click)="revolver.act('revolverCorrect')"
+        >
+          ✓ Odgadnięto · {{ display.label(w.team) }} +1
+        </button>
+      }
+      @if (state.admin() || writing || w.aiPending) {
+        <div class="revolver-judge" [class.solo]="!state.admin()">
+          @if (writing) {
+            <button
+              class="primary"
+              type="submit"
+              form="revolver-form"
+              [disabled]="!revolver.canSubmitText()"
+            >
+              {{
+                revolver.sendingRevision() !== null
+                  ? 'Zapisuję…'
+                  : mine
+                    ? 'Zapisz'
+                    : 'Zapisz za: ' + state.name(w.speaker)
+              }}
+            </button>
+          } @else if (w.aiPending) {
+            <p class="ai-wait" role="status">
+              <span class="spinner" aria-hidden="true"></span
+              ><span
+                >AI myśli…
+                @if (revolver.aiSlow()) {
+                  <small>To trwa dłużej niż zwykle.</small>
+                }
+              </span>
+            </p>
+          } @else if (g.bot && w.speaker) {
+            <button
+              class="primary"
+              [disabled]="!state.connected() || revolver.locked()"
+              (click)="revolver.act('revolverAI', { wordId: w.id })"
+            >
+              {{
+                w.aiError
+                  ? 'Ponów wypowiedź AI'
+                  : 'Poproś AI o ' + (w.speechKind === 'clue' ? 'podpowiedź' : 'odpowiedź')
+              }}
+            </button>
+          } @else {
+            <button
+              class="secondary"
+              [disabled]="!state.connected() || revolver.locked()"
+              (click)="revolver.act('revolverWrong')"
+            >
+              Błędna odpowiedź
+            </button>
+          }
+          @if (state.admin()) {
+            <app-hold-button
+              label="Pomiń hasło"
+              doneLabel="Pomijam…"
+              [quiet]="true"
+              [disabled]="!state.connected() || revolver.locked()"
+              [contextKey]="w.id + ':' + g.revision"
+              (held)="revolver.act('revolverSkip')"
+            />
+          }
+        </div>
+      }
+    </div>
+  }
+}

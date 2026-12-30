@@ -1,0 +1,26 @@
+@if (state.game(); as g) {
+  <div class="center">
+    @if (!g.error || g.refilling) {
+      <span class="spinner large" aria-hidden="true"></span>
+    }
+    <h1>
+      {{
+        g.error
+          ? 'Nie udało się przygotować gry'
+          : g.config.game_type === 'ten_seconds'
+            ? 'Trwa generowanie pytań'
+            : 'Trwa generowanie haseł'
+      }}
+    </h1>
+    <p>
+      {{
+        g.config.game_type === 'ten_seconds'
+          ? 'AI przygotowuje wszystkie pytania przed startem.'
+          : 'AI przygotowuje zestaw unikalnych haseł.'
+      }}
+    </p>
+    @if (g.error && state.admin()) {
+      <button class="secondary" (click)="connection.send('cancel')">Wróć do lobby</button>
+    }
+  </div>
+}

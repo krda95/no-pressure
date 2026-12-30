@@ -1,0 +1,28 @@
+@if (state.game(); as g) {
+  <div class="center">
+    <h1>{{ display.winner(g.scores) }}</h1>
+    <p>Koniec gry!</p>
+  </div>
+  @if (g.summary; as s) {
+    @for (t of s.turns; track t.id) {
+      <details>
+        <summary>
+          Runda {{ t.round }} · {{ t.playerName }} · {{ display.label(t.team) }} ·
+          {{ display.num(t.scores?.yellow ?? 0) }} : {{ display.num(t.scores?.red ?? 0) }}
+        </summary>
+        @for (a of t.attempts ?? []; track a.card.id) {
+          <p
+            class="score-row"
+            [class.score-positive]="a.points > 0"
+            [class.score-negative]="a.points < 0"
+          >
+            {{ a.card.word }} · {{ display.signed(a.points) }} · {{ display.label(a.team) }}
+          </p>
+        }
+      </details>
+    }
+  }
+  @if (state.admin()) {
+    <button class="primary" (click)="connection.send('lobby')">Wróć do lobby</button>
+  }
+}

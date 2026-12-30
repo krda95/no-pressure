@@ -1,0 +1,167 @@
+@let r = state.room()!;
+<div class="room-navigation">
+  <div
+    class="room-tabs"
+    role="tablist"
+    aria-label="Widoki pokoju"
+    (keydown)="ui.onRoomTabKey($event)"
+  >
+    <button
+      id="room-main-tab"
+      class="room-tab"
+      role="tab"
+      [class.selected]="ui.roomTab() === 'main'"
+      [attr.aria-selected]="ui.roomTab() === 'main'"
+      aria-controls="room-main-panel"
+      [tabIndex]="ui.roomTab() === 'main' ? 0 : -1"
+      (click)="ui.selectRoomTab('main')"
+    >
+      {{ state.game() ? 'Gra' : 'Lobby' }}
+      @if (state.myTurn()) {
+        <span class="turn-tab-dot" aria-hidden="true"></span
+        ><span class="sr-only"> — teraz Twoja tura</span>
+      }
+    </button>
+    <button
+      id="room-players-tab"
+      class="room-tab"
+      role="tab"
+      [class.selected]="ui.roomTab() === 'players'"
+      [attr.aria-selected]="ui.roomTab() === 'players'"
+      aria-controls="room-players-panel"
+      [tabIndex]="ui.roomTab() === 'players' ? 0 : -1"
+      (click)="ui.selectRoomTab('players')"
+    >
+      Gracze
+    </button>
+    <button
+      id="room-results-tab"
+      class="room-tab"
+      role="tab"
+      [class.selected]="ui.roomTab() === 'results'"
+      [attr.aria-selected]="ui.roomTab() === 'results'"
+      aria-controls="room-results-panel"
+      [tabIndex]="ui.roomTab() === 'results' ? 0 : -1"
+      (click)="ui.selectRoomTab('results')"
+    >
+      Wyniki
+      @if (r.games.length) {
+        <small>{{ r.games.length }}</small>
+      }
+    </button>
+  </div>
+  @if (state.admin()) {
+    <div class="room-settings">
+      <button
+        id="room-settings-button"
+        class="icon-button room-settings-button"
+        title="Ustawienia pokoju"
+        aria-label="Ustawienia pokoju"
+        [attr.aria-expanded]="ui.roomSettingsOpen()"
+        aria-controls="room-settings-panel"
+        (click)="ui.toggleRoomSettings()"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="
+              M9.37,4.76 L10.26,2.15 L13.74,2.15 L14.63,4.76 L15.25,5.02 L17.74,3.81
+              L20.19,6.26 L18.98,8.75 L19.24,9.37 L21.85,10.26 L21.85,13.74 L19.24,14.63
+              L18.98,15.25 L20.19,17.74 L17.74,20.19 L15.25,18.98 L14.63,19.24 L13.74,21.85
+              L10.26,21.85 L9.37,19.24 L8.75,18.98 L6.26,20.19 L3.81,17.74 L5.02,15.25
+              L4.76,14.63 L2.15,13.74 L2.15,10.26 L4.76,9.37 L5.02,8.75 L3.81,6.26
+              L6.26,3.81 L8.75,5.02 Z
+            "
+          />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
+      @if (ui.roomSettingsOpen()) {
+        <div
+          id="room-settings-panel"
+          class="room-settings-popover"
+          animate.enter="pop-in"
+          animate.leave="pop-out"
+          role="region"
+          aria-labelledby="room-settings-title"
+        >
+          <div class="section-head">
+            <h3 id="room-settings-title">Ustawienia pokoju</h3>
+            <button
+              class="icon-button"
+              type="button"
+              aria-label="Zamknij ustawienia"
+              (click)="ui.closeRoomSettings(true)"
+            >
+              ×
+            </button>
+          </div>
+          <form
+            (ngSubmit)="
+              connection.send('password', { password: ui.newPassword() });
+              ui.closeRoomSettings(true)
+            "
+          >
+            <label
+              >Nowe hasło pokoju<input
+                name="roomPassword"
+                type="password"
+                autocomplete="new-password"
+                [(ngModel)]="ui.newPassword"
+                required
+                maxlength="128"
+                placeholder="Wpisz nowe hasło" /></label
+            ><button class="secondary" type="submit" [disabled]="!ui.newPassword()">
+              Zmień hasło
+            </button>
+          </form>
+          <div class="room-settings-danger">
+            @if (state.game(); as g) {
+              @if (
+                g.config.game_type !== 'spy' &&
+                g.config.game_type !== 'revolver' &&
+                g.state !== 'GENERATING' &&
+                g.state !== 'GAME_FINISHED'
+              ) {
+                <button
+                  class="secondary destructive"
+                  type="button"
+                  [disabled]="!state.canFinishGame()"
+                  (click)="timed.finishGame()"
+                >
+                  Zakończ grę
+                </button>
+                @if (!state.canFinishGame()) {
+                  <p class="small">Grę możesz zakończyć między turami.</p>
+                }
+              }
+            }
+            @if (
+              state.game()?.config?.game_type === 'revolver' &&
+              ['READY', 'WORD_ACTIVE'].includes(state.game()?.state ?? '')
+            ) {
+              <button class="secondary destructive" type="button" (click)="revolver.finish()">
+                Zakończ grę
+              </button>
+            }
+            @if (state.canFinishSpy()) {
+              <button class="secondary destructive" type="button" (click)="spy.finish()">
+                Zakończ grę
+              </button>
+            }
+            <button class="danger" type="button" (click)="ui.close()">Zakończ pokój</button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

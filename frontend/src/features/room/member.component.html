@@ -1,0 +1,55 @@
+@let p = player();@let lobby = inLobby(); @let r = state.room()!;
+@let canAct = state.admin() && !p.bot && (lobby || (p.id !== r.me && p.connected));
+<div class="member" [class.open]="ui.openPlayer() === p.id">
+  <button
+    type="button"
+    class="member-row"
+    [disabled]="!canAct"
+    [attr.aria-expanded]="canAct ? ui.openPlayer() === p.id : null"
+    (click)="ui.openPlayer.set(ui.openPlayer() === p.id ? null : p.id)"
+  >
+    <span
+      class="presence"
+      [class.on]="p.connected"
+      [attr.aria-label]="p.connected ? 'Połączony' : 'Rozłączony'"
+    ></span
+    ><span class="nick">{{ p.nickname }}</span>
+    @if (p.id === r.me || p.id === r.admin || p.waiting) {
+      <span class="tags">
+        @if (p.id === r.me) {
+          <span class="tag">Ty</span>
+        }
+        @if (p.id === r.admin) {
+          <span class="tag">Admin</span>
+        }
+        @if (p.waiting) {
+          <span class="tag">Czeka</span>
+        }
+      </span>
+    }
+  </button>
+  @if (canAct && ui.openPlayer() === p.id) {
+    <div class="member-actions">
+      @if (lobby) {
+        @for (t of state.moves(p); track t) {
+          <button
+            class="secondary"
+            (click)="connection.send('team', { player: p.id, team: t }); ui.openPlayer.set(null)"
+          >
+            → {{ display.label(t) }}
+          </button>
+        }
+      }
+      @if (p.id !== r.me && p.connected) {
+        <button class="secondary" (click)="ui.transfer(p); ui.openPlayer.set(null)">
+          Przekaż admina
+        </button>
+      }
+      @if (lobby && p.id !== r.me) {
+        <button class="tertiary destructive" (click)="ui.remove(p); ui.openPlayer.set(null)">
+          Usuń
+        </button>
+      }
+    </div>
+  }
+</div>

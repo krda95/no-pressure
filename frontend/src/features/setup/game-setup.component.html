@@ -1,0 +1,56 @@
+<section class="panel wizard" aria-labelledby="wizard-title">
+  <div class="wizard-head">
+    <div>
+      <span class="eyebrow">Nowa gra · {{ display.gameName(setup.config) }}</span>
+      <h2 id="wizard-title">{{ ['Rozgrywka', 'Karty', 'Podsumowanie'][setup.step] }}</h2>
+    </div>
+  </div>
+  <div
+    class="steps"
+    role="progressbar"
+    aria-valuemin="1"
+    aria-valuemax="3"
+    [attr.aria-valuenow]="setup.step + 1"
+    [attr.aria-valuetext]="'Krok ' + (setup.step + 1) + ' z 3'"
+  >
+    @for (i of [0, 1, 2]; track i) {
+      <span [class.done]="i <= setup.step"></span>
+    }
+  </div>
+  @for (s of [setup.step]; track s) {
+    <div class="step" [class]="'step-' + setup.stepDir">
+      @if (setup.step === 0 && setup.config.game_type === 'revolver') {
+        <app-revolver-settings />
+      } @else if (setup.step === 0) {
+        <app-turn-settings />
+      } @else if (setup.step === 1) {
+        <app-card-settings />
+      } @else {
+        <app-setup-summary />
+      }
+    </div>
+  }
+  @if (setup.config.game_type === 'revolver' && setup.revolverProblem()) {
+    <p role="status" class="spy-problem">{{ setup.revolverProblem() }}</p>
+  }
+  <div class="action-footer">
+    <button class="tertiary" type="button" (click)="setup.showSetup.set(false)">Anuluj</button>
+    @if (setup.step > 0) {
+      <button class="secondary" type="button" (click)="setup.go(-1)">← Wstecz</button>
+    }
+    @if (setup.step < 2) {
+      <button class="primary" type="button" [disabled]="!setup.stepValid()" (click)="setup.go(1)">
+        Dalej
+      </button>
+    } @else {
+      <button
+        class="primary"
+        type="button"
+        [disabled]="!setup.configValid()"
+        (click)="setup.submit()"
+      >
+        {{ setup.config.game_type === 'revolver' ? 'Przygotuj hasła' : 'Rozpocznij grę' }}
+      </button>
+    }
+  </div>
+</section>

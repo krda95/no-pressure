@@ -1,0 +1,136 @@
+/* Live turn: word, timer and scoring stay on one phone screen */
+.scoreboard.slim {
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.scoreboard.slim .score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  border-radius: 12px;
+}
+.scoreboard.slim .score strong {
+  font-size: 1.25rem;
+}
+.scoreboard.slim .score small {
+  display: none;
+}
+.playing .section-head {
+  margin-bottom: 4px;
+}
+.playing .game-category,
+.playing .game-scores {
+  margin-bottom: 4px;
+}
+.turn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+.turn-bar .turn-head {
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.turn-bar .turn-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.playing .secret {
+  min-height: 180px;
+  padding: 16px;
+  gap: 4px;
+}
+.playing .secret h1 {
+  margin: 2px 0 6px;
+}
+.turn-actions {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: 4px -20px 0;
+  padding: 6px 20px max(10px, env(safe-area-inset-bottom));
+  background: rgba(22, 22, 24, 0.78);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+.turn-actions .correct,
+.turn-actions .action {
+  margin-top: 4px;
+}
+.turn-actions .field-grid > .secondary,
+.turn-actions .field-grid > .danger {
+  margin-top: 8px;
+}
+@media (max-width: 400px) {
+  .turn-actions {
+    margin-inline: -15px;
+    padding-inline: 15px;
+  }
+}
+.turn-start {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+.turn-start > .secondary {
+  margin: 0;
+}
+
+/* Phone browser bars leave roughly 660px: tighten further so the forbidden words clear the sticky actions */
+@media (max-height: 760px) {
+  .topbar.slim {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: 8px;
+  }
+  .scoreboard.slim {
+    margin-bottom: 0;
+  }
+  .scoreboard.slim .score {
+    padding-block: 3px;
+  }
+  .scoreboard.slim ~ .room-navigation {
+    margin: 0 0 8px;
+  }
+  .game.playing {
+    padding-top: 12px;
+  }
+  .playing .section-head {
+    margin-bottom: 0;
+  }
+  .playing .game-category,
+  .playing .game-scores {
+    margin-bottom: 0;
+  }
+  .playing .timer-ring {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .playing .timer-ring .timer {
+    font-size: 1.25rem;
+  }
+  .playing .turn-bar {
+    margin: 4px 0 8px;
+  }
+  .playing .secret {
+    min-height: 150px;
+    padding: 8px 12px 10px;
+    gap: 0;
+  }
+  .playing .secret-heading {
+    min-height: 24px;
+  }
+  .playing .secret h1 {
+    margin: 0 0 4px;
+    font-size: clamp(1.625rem, 7vw, 2.25rem);
+  }
+  .playing .secret hr {
+    margin: 4px auto;
+  }
+  .playing .forbidden {
+    line-height: 1.3;
+  }
+}

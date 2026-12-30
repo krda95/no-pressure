@@ -1,0 +1,118 @@
+import { test, expect, room, openRoom } from './support/room-fixtures';
+
+for (const gameType of ['taboo', 'letter'] as const) {
+  test(`${gameType}: resolves one card once and unlocks after the next snapshot`, async ({
+    page,
+  }) => {
+    const snapshot = room(gameType, 'TURN_ACTIVE');
+    const connection = await openRoom(page, snapshot);
+    await expect(page.getByRole('heading', { name: 'Pingwin', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true }).click();
+    await expect(page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true })).toBeDisabled();
+    expect(connection.messages).toEqual([
+      { action: 'resolve', turnId: 'turn-1', cardId: 'card-1', outcome: 'correct' },
+    ]);
+    snapshot.game!.turn!.cardId = 'card-2';
+    snapshot.game!.turn!.card = {
+      id: 'card-2',
+      word: 'Panda',
+      forbidden_words: ['Miś', 'Bambus', 'Chiny'],
+    };
+    connection.push(snapshot);
+    await expect(page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true })).toBeEnabled();
+    await expect(page.getByRole('heading', { name: 'Panda', exact: true })).toBeVisible();
+  });
+}
+
+test('swiping a card sends the captured card context', async ({ page }) => {
+  const connection = await openRoom(page, room('taboo', 'TURN_ACTIVE'));
+  const bounds = await page.locator('.swipe-card').boundingBox();
+  const x = bounds!.x + bounds!.width / 2;
+  const y = bounds!.y + bounds!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 150, y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => connection.messages.length).toBe(1);
+  expect(connection.messages[0]).toMatchObject({
+    action: 'resolve',
+    cardId: 'card-1',
+    outcome: 'correct',
+  });
+});
+
+test('short holds and a changed turn cannot start a stale turn', async ({ page }) => {
+  await page.clock.install();
+  const snapshot = room('taboo');
+  const connection = await openRoom(page, snapshot);
+  const button = page.getByRole('button', { name: /^Rozpocznij turę\. Przytrzymaj/ });
+  await button.focus();
+  await page.keyboard.down('Space');
+  await page.clock.runFor(400);
+  await page.keyboard.up('Space');
+  expect(connection.messages).toEqual([]);
+  await page.keyboard.down('Space');
+  snapshot.game!.next!.id = 'turn-2';
+  connection.push(snapshot);
+  await expect(page.locator('.hold-button')).not.toHaveClass(/holding/);
+  await page.clock.runFor(1100);
+  await page.keyboard.up('Space');
+  expect(connection.messages).toEqual([]);
+  await page.keyboard.down('Space');
+  await page.clock.runFor(1100);
+  await page.keyboard.up('Space');
+  await expect.poll(() => connection.messages.length).toBe(1);
+  expect(connection.messages[0]).toEqual({ action: 'start', turnId: 'turn-2' });
+});
+
+test('10 seconds: rapid scoring stays optimistic until confirmed and review rejects stray taps', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const snapshot = room('ten_seconds', 'TURN_ACTIVE');
+  const connection = await openRoom(page, snapshot);
+  for (let index = 0; index < 3; index++)
+    await page.getByRole('button', { name: '+1 Zalicz odpowiedź' }).click();
+  await expect(page.locator('.ten-count strong')).toHaveText('6');
+  expect(connection.messages.map((message) => message.delta)).toEqual([1, 1, 1]);
+  expect(new Set(connection.messages.map((message) => message.actionId)).size).toBe(3);
+  connection.push(snapshot);
+  await expect(page.locator('.ten-count strong')).toHaveText('6');
+  snapshot.game!.turn!.scores!.yellow = 6;
+  connection.push(snapshot);
+  await expect(page.locator('.ten-count strong')).toHaveText('6');
+  const review = room('ten_seconds', 'TURN_REVIEW');
+  connection.push(review);
+  await expect(page.getByRole('button', { name: 'Dodaj punkt', exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Zatwierdź i przejdź dalej', exact: true }),
+  ).toBeDisabled();
+  await page.clock.runFor(600);
+  await page.getByRole('button', { name: 'Odejmij punkt', exact: true }).click();
+  await expect(page.locator('.ten-result output')).toHaveText('2');
+  await page.getByRole('button', { name: 'Zatwierdź i przejdź dalej', exact: true }).click();
+  expect(connection.messages.at(-1)).toEqual({ action: 'confirm', turnId: 'turn-1' });
+});
+
+test('spectators cannot score and paused cards are covered', async ({ page }) => {
+  const snapshot = room('ten_seconds', 'TURN_ACTIVE', 'r1');
+  const connection = await openRoom(page, snapshot);
+  await expect(page.getByRole('heading', { name: 'Pingwin', exact: true })).toBeVisible();
+  await expect(page.locator('.ten-award')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pauza', exact: true })).toHaveCount(0);
+  snapshot.game!.state = 'TURN_PAUSED';
+  delete snapshot.game!.turn!.card;
+  connection.push(snapshot);
+  await expect(page.getByRole('heading', { name: 'Pauza', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pingwin', exact: true })).toHaveCount(0);
+});
+
+test('server errors unlock an unconfirmed card and show the stale action message', async ({
+  page,
+}) => {
+  const connection = await openRoom(page, room('taboo', 'TURN_ACTIVE'));
+  await page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true }).click();
+  connection.send({ type: 'error', message: 'Stale card' });
+  await expect(page.getByRole('alert')).toContainText('Gra poszła już dalej.');
+  await expect(page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true })).toBeEnabled();
+});

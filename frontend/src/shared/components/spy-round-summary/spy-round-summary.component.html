@@ -1,0 +1,17 @@
+@let round = summary();
+<div class="spy-round-summary">
+  <h3>Runda {{ round.round }} · {{ round.location }}</h3>
+  <p>
+    Punkty rundy: Żółci {{ display.signed(round.scores.yellow) }} · Czerwoni
+    {{ display.signed(round.scores.red) }}
+  </p>
+  @for (p of round.players; track p.id) {
+    <div class="person">
+      <span><span class="team-dot" [class]="p.team"></span> {{ p.nickname }}</span
+      ><span
+        >{{ p.role === 'spy' ? 'Szpieg' : 'Zwykły gracz'
+        }}{{ p.eliminated ? ' · Wyeliminowany' : '' }}</span
+      >
+    </div>
+  }
+</div>

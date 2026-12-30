@@ -1,0 +1,264 @@
+@if (state.game(); as g) {
+  <section
+    class="panel game"
+    [class.playing]="g.state === 'WORD_ACTIVE'"
+    aria-labelledby="revolver-game-title"
+  >
+    <div class="section-head">
+      <h2 id="revolver-game-title">Rewolwer</h2>
+      <span class="muted"
+        >Hasło {{ g.state === 'GAME_FINISHED' ? g.index : g.index + 1 }} /
+        {{ g.config.word_count }}</span
+      >
+    </div>
+    @if (g.state !== 'WORD_ACTIVE') {
+      <p class="small muted">Kategoria: {{ display.categoryLabel(g.config.category) }}</p>
+    }
+    @if (g.error) {
+      <div class="error" role="alert">
+        {{ g.error }}
+        @if (state.admin()) {
+          <button class="secondary" [disabled]="g.refilling" (click)="connection.send('retry')">
+            Ponów
+          </button>
+        }
+      </div>
+    }
+    @if (g.state === 'GENERATING') {
+      <div class="center">
+        @if (!g.error || g.refilling) {
+          <span class="spinner large" aria-hidden="true"></span>
+        }
+        <h2>Przygotowujemy wszystkie hasła…</h2>
+        <p>Gotowe: {{ g.cardsRemaining }} / {{ g.config.word_count }}</p>
+        <div
+          class="load-bar"
+          role="progressbar"
+          aria-label="Przygotowane hasła"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="g.config.word_count"
+          [attr.aria-valuenow]="g.cardsRemaining"
+        >
+          <span
+            [style.transform]="'scaleX(' + g.cardsRemaining / (g.config.word_count || 1) + ')'"
+          ></span>
+        </div>
+        @if (g.error && state.admin() && !g.refilling) {
+          <button class="secondary" (click)="connection.send('cancel')">Wróć do lobby</button>
+        }
+      </div>
+    } @else if (g.state === 'READY') {
+      <div class="center">
+        <h2>Gotowi na Rewolwer?</h2>
+        @if (state.admin()) {
+          <button
+            class="primary"
+            [disabled]="!state.connected() || revolver.locked()"
+            (click)="revolver.act('revolverStart')"
+          >
+            Rozpocznij grę</button
+          ><button class="tertiary" (click)="timed.preview()">
+            {{ g.preview ? 'Ukryj' : 'Podejrzyj' }} hasła
+          </button>
+        } @else {
+          <p>Czekamy na administratora.</p>
+        }
+      </div>
+      @if (g.preview) {
+        <div class="preview">
+          @for (c of g.preview; track c.id) {
+            <div>
+              <b>{{ c.word }}</b>
+            </div>
+          }
+        </div>
+      }
+    } @else if (g.state === 'WORD_ACTIVE') {
+      @let w = g.word!;
+      @let mine = revolver.isMyTurn();
+      <div class="spy-status revolver-status">
+        <span>{{
+          g.role === 'guesser'
+            ? 'Zgadujesz'
+            : g.role === 'clue'
+              ? 'Podpowiadasz'
+              : state.admin()
+                ? 'Prowadzisz'
+                : 'Obserwujesz'
+        }}</span><span class="small muted"
+          >Ta gra:
+          <b
+            ><span class="sr-only">Żółci </span>{{ display.num(g.scores.yellow)
+            }}<span aria-hidden="true"> : </span><span class="sr-only">, Czerwoni </span
+            >{{ display.num(g.scores.red) }}</b
+          ></span
+        >
+      </div>
+      <div
+        class="revolver-turn"
+        [class.mine]="mine"
+        [style.--turn-accent]="w.team === 'red' ? 'var(--red-text)' : 'var(--yellow)'"
+        role="status"
+      >
+        @for (
+          k of [
+            w.id +
+              w.clueGiver +
+              w.team +
+              w.remaining.yellow +
+              '/' +
+              w.remaining.red +
+              (w.speaker ?? ''),
+          ];
+          track k
+        ) {
+          <div class="turn-in">
+            <strong>{{ revolver.turnTitle() }}</strong>
+            @if (revolver.lastEntry(); as last) {
+              <span class="sr-only"
+                >{{ last.kind === 'clue' ? 'Podpowiedź' : 'Odpowiedź' }} od
+                {{ state.name(last.player) }}: {{ last.text }}.</span
+              >
+            }
+            <p>
+              <b>{{ state.name(w.clueGiver) }}</b><span aria-hidden="true"> → </span
+              ><span class="sr-only"> podpowiada, zgaduje </span
+              ><b>{{ state.name(w.guessers[w.team]) }}</b>
+            </p>
+            @if (w.upcoming; as next) {
+              <p class="revolver-next">
+                <span class="team-dot" [class]="next.team" aria-hidden="true"></span>Potem:
+                {{ state.name(next.clueGiver) }}<span aria-hidden="true"> → </span
+                ><span class="sr-only"> podpowiada, zgaduje </span
+                >{{ state.name(w.guessers[next.team]) }}
+              </p>
+            }
+          </div>
+        }
+      </div>
+      <div
+        class="personal-card"
+        [class.own-yellow]="state.myTeam() === 'yellow'"
+        [class.own-red]="state.myTeam() === 'red'"
+      >
+        <app-my-team-label />
+        @for (k of [w.id]; track k) {
+          <div
+            class="revolver-card card-in"
+            [class]="
+              revolver.pending()?.wordId === w.id ? 'leave-' + revolver.pending()?.outcome : ''
+            "
+          >
+            @if (w.card && g.role === 'clue') {
+              <app-secret-card
+                [contextKey]="w.id"
+                [title]="w.card.word"
+                hint="Podpowiedź: jedno słowo."
+              />
+            } @else if (w.card) {
+              <div class="secret">
+                <span>HASŁO</span>
+                <h1>{{ w.card.word }}</h1>
+                <p>Podpowiedź: jedno słowo.</p>
+              </div>
+            } @else {
+              <div class="secret placeholder">
+                <h2>{{ g.role === 'guesser' ? 'Odgaduj hasło!' : 'Hasło jest ukryte' }}</h2>
+                <p>
+                  {{
+                    g.role === 'guesser'
+                      ? (g.bot ? 'Czytaj' : 'Słuchaj') +
+                        ' podpowiedzi obu drużyn. Masz jedną odpowiedź w swojej kolejce.'
+                      : 'Obserwujesz rozgrywkę.'
+                  }}
+                </p>
+                @if (state.admin() && g.role !== 'guesser') {
+                  <button
+                    class="secondary"
+                    [disabled]="!state.connected() || revolver.locked()"
+                    (click)="revolver.act('revolverReveal')"
+                  >
+                    Pokaż hasło
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+      @if (g.bot) {
+        <app-revolver-conversation />
+      }
+      <div class="revolver-tries" role="group" aria-label="Pozostałe próby">
+        @for (t of state.teams; track t) {
+          <div
+            [class.current]="w.team === t"
+            [style.--turn-accent]="t === 'red' ? 'var(--red-text)' : 'var(--yellow)'"
+          >
+            <span class="team-dot" [class]="t"></span
+            ><span class="sr-only">{{ display.label(t) }}, zgaduje </span
+            ><span class="nick">{{ state.name(w.guessers[t]) }}</span
+            ><span
+              >Próby <b>{{ w.remaining[t] }}</b> / {{ g.config.max_attempts }}</span
+            >
+          </div>
+        }
+      </div>
+      <p class="small muted revolver-category">
+        Kategoria: {{ display.categoryLabel(g.config.category) }}
+      </p>
+      @if (state.admin()) {
+        <details>
+          <summary>Korekta punktów</summary>
+          <div class="field-grid">
+            @for (t of state.teams; track t) {
+              <div class="spy-team-score">
+                <b>{{ display.label(t) }}</b>
+                <div class="spy-score-actions">
+                  <button
+                    class="secondary"
+                    [disabled]="!state.connected() || revolver.locked()"
+                    (click)="revolver.act('revolverScore', { team: t, delta: -1 })"
+                  >
+                    −1</button
+                  ><button
+                    class="secondary"
+                    [disabled]="!state.connected() || revolver.locked()"
+                    (click)="revolver.act('revolverScore', { team: t, delta: 1 })"
+                  >
+                    +1
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </details>
+      }
+      <app-revolver-actions />
+    } @else if (g.state === 'GAME_FINISHED') {
+      <div class="center">
+        <h1>{{ display.winner(g.scores) }}</h1>
+        <p>
+          Koniec gry! Rozegrane hasła: {{ g.summary?.completedWords }} / {{ g.config.word_count }}
+        </p>
+        <p>
+          Wynik tej gry: <b>Żółci {{ display.num(g.scores.yellow) }}</b> ·
+          <b>Czerwoni {{ display.num(g.scores.red) }}</b>
+        </p>
+        <p class="small">Na górze ekranu widać łączny wynik pokoju.</p>
+        @if (g.summary?.endedEarly) {
+          <p>Gra zakończona wcześniej.</p>
+        }
+      </div>
+      @if (state.admin()) {
+        <button class="primary" (click)="connection.send('lobby')">Wróć do lobby</button>
+      }
+    }
+    @if (['GENERATING', 'READY'].includes(g.state)) {
+      <details class="rules" open>
+        <summary>Zasady gry</summary>
+        <app-game-rules [gameId]="g.config.game_type ?? 'taboo'" [mode]="g.config.mode" />
+      </details>
+    }
+  </section>
+}

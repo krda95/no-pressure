@@ -1,0 +1,274 @@
+@media (prefers-reduced-motion: reduce) {
+  .game-wheel {
+    transition: none;
+  }
+}
+.room-navigation {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 18px;
+}
+.room-tabs {
+  display: flex;
+  flex: 1;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.room-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 4px;
+  margin-bottom: -1px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.room-tab.selected {
+  color: #f5f2ee;
+  border-bottom-color: var(--yellow);
+}
+.room-tab:hover {
+  color: #f5f2ee;
+}
+.room-tab small {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #232327;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+.room-settings {
+  position: relative;
+  flex: none;
+}
+.room-settings-popover {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(300px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid #34343a;
+  border-radius: 16px;
+  background: #1a1a1d;
+  box-shadow: 0 16px 40px #0009;
+}
+.room-settings-popover .section-head {
+  margin-bottom: 12px;
+  gap: 6px;
+}
+.room-settings-popover h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.room-settings-popover .secondary {
+  margin: 0;
+}
+div[role='tabpanel']:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+.secret-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+}
+.card-peek {
+  position: absolute;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 8px;
+  color: #7a5412;
+  background: #e8d9b6;
+}
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.room-settings-danger {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.room-settings-danger .danger {
+  margin: 0;
+}
+.topbar {
+  gap: 12px;
+}
+.room-share {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.room-share-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border: 1px solid #34343a;
+  border-radius: 18px;
+  background: #1a1a1d;
+  box-shadow: 0 16px 40px #0009;
+}
+.room-share-popover .section-head {
+  margin-bottom: 12px;
+  gap: 8px;
+}
+.room-share-popover h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.share-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.share-link .secondary {
+  width: auto;
+  margin: 0;
+  padding: 12px;
+}
+.share-link input {
+  font-size: 1rem;
+}
+.share-qr {
+  display: block;
+  width: min(240px, 100%);
+  height: auto;
+  margin: 16px auto;
+  background: #fff;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+.room-share-popover p:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 420px) {
+  .topbar {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+  .brand {
+    font-size: 1rem;
+    gap: 7px;
+  }
+  .brand .logo {
+    width: 26px;
+    height: 26px;
+  }
+  .room-code {
+    font-size: 0.6875rem;
+    padding: 7px 8px;
+  }
+  .room-share {
+    gap: 6px;
+  }
+}
+
+.game-category {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: baseline;
+  margin: 0 0 16px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.game-category strong {
+  color: #f5f2ee;
+}
+.game.my-turn {
+  border-color: var(--turn-accent);
+  box-shadow: 0 0 0 1px var(--turn-accent);
+}
+.your-turn-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  margin: 0 0 20px;
+  border-radius: 14px;
+  border: 1px solid var(--turn-accent);
+  background: #24201b;
+}
+.your-turn-symbol {
+  flex: none;
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--turn-accent);
+}
+.your-turn-banner strong {
+  display: block;
+  color: var(--turn-accent);
+  font-size: clamp(1.375rem, 5vw, 1.75rem);
+  line-height: 1.2;
+}
+.your-turn-banner p {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  color: #f5f2ee;
+}
+.turn-tab-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+@media (max-width: 420px) {
+  .room-tabs {
+    gap: 14px;
+  }
+  .room-tab {
+    gap: 6px;
+  }
+  .your-turn-banner {
+    padding: 14px;
+    gap: 10px;
+  }
+}
+
+.score-row {
+  padding: 8px 10px;
+  margin: 4px 0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.score-row.score-positive {
+  background: rgba(105, 215, 162, 0.07);
+}
+.score-row.score-negative {
+  background: rgba(255, 122, 99, 0.07);
+}
+.attempt.score-row {
+  border-top: 0;
+}

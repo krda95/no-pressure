@@ -1,0 +1,106 @@
+@if (state.game(); as g) {
+  <h1>Podsumowanie tury</h1>
+  <p>{{ state.name(g.turn?.player ?? '') }} · {{ display.label(g.turn?.team ?? '') }}</p>
+  @if (g.config.game_type !== 'ten_seconds') {
+    <p>
+      Punkty tej tury: <b>Żółci {{ display.num(g.turn?.scores?.yellow ?? 0) }}</b> ·
+      <b>Czerwoni {{ display.num(g.turn?.scores?.red ?? 0) }}</b>
+    </p>
+  }
+  @if (g.config.game_type === 'ten_seconds') {
+    @for (a of g.turn?.attempts ?? []; track a.card.id) {
+      <div class="secret ten-question">
+        <span>PYTANIE</span>
+        <h2>{{ a.card.word }}</h2>
+      </div>
+    }
+    @let canCorrect = state.admin() && (g.turn?.attempts?.length ?? 0) > 0;
+    <div class="stepper ten-result" role="group" aria-label="Punkty tej tury">
+      <div>
+        <b>Punkty tej tury</b><small>{{ display.label(g.turn?.team ?? '') }}</small>
+      </div>
+      @if (canCorrect) {
+        <button
+          class="icon-button"
+          type="button"
+          aria-label="Odejmij punkt"
+          [disabled]="!state.connected() || timed.reviewLocked() || timed.turnPoints() === 0"
+          (click)="timed.tenScore(-1)"
+        >
+          −
+        </button>
+      }
+      <output aria-live="polite">
+        @for (n of [timed.turnPoints()]; track n) {
+          <span [class.count-pop]="n > 0">{{ n }}</span>
+        }
+      </output>
+      @if (canCorrect) {
+        <button
+          class="icon-button"
+          type="button"
+          aria-label="Dodaj punkt"
+          [disabled]="!state.connected() || timed.reviewLocked()"
+          (click)="timed.tenScore(1)"
+        >
+          +
+        </button>
+      }
+    </div>
+    <p class="small muted">
+      Bieżąca tura jest już wliczona w wynik. Po zatwierdzeniu nie można jej poprawić.
+    </p>
+  } @else {
+    @for (a of g.turn?.attempts ?? []; track a.card.id) {
+      <div
+        class="attempt score-row"
+        [class.score-positive]="a.points > 0"
+        [class.score-negative]="a.points < 0"
+      >
+        <div>
+          <strong>{{ a.card.word }}</strong><small
+            >{{ display.outcomeLabel(a.outcome) }}
+            @if (a.card.forbidden_words; as forbidden) {
+              · {{ forbidden.join(', ') }}
+            }
+          </small>
+        </div>
+        @if (state.admin()) {
+          <div class="field-grid">
+            <select
+              aria-label="Punkty"
+              [ngModel]="a.points"
+              (ngModelChange)="timed.correct(a, +$event, a.team)"
+            >
+              <option [ngValue]="1">+1</option>
+              <option [ngValue]="0">0</option>
+              <option [ngValue]="-1">−1</option></select
+            ><select
+              aria-label="Drużyna"
+              [ngModel]="a.team"
+              (ngModelChange)="timed.correct(a, a.points, $event)"
+            >
+              <option value="yellow">Żółci</option>
+              <option value="red">Czerwoni</option>
+            </select>
+          </div>
+        } @else {
+          <strong>{{ display.signed(a.points) }} · {{ display.label(a.team) }}</strong>
+        }
+      </div>
+    } @empty {
+      <p class="muted">Brak rozegranych kart.</p>
+    }
+  }
+  @if (state.admin()) {
+    <button
+      class="primary"
+      [disabled]="timed.reviewLocked()"
+      (click)="connection.send('confirm', { turnId: g.turn?.id })"
+    >
+      Zatwierdź i przejdź dalej
+    </button>
+  } @else {
+    <p>Czekamy na zatwierdzenie administratora.</p>
+  }
+}

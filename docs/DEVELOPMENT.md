@@ -26,7 +26,20 @@ Create a room, choose a team as admin, then use the invite link/room ID and pass
 docker compose run --rm backend python -m pytest -q
 ```
 
-Pure unit tests cover turn ordering, score correction, stale card resolution, pause/timeout, card privacy and AI card validation. No integration or automated E2E tests.
+Backend unit tests cover turn ordering, score correction, stale card resolution, pause/timeout, card privacy and AI card validation. The existing suite is preserved.
+
+Frontend browser regression tests run against the production Angular build:
+
+```sh
+cd frontend
+npm ci
+npx playwright install chromium
+npm test
+```
+
+To use an installed Google Chrome instead of downloading Chromium, run `PLAYWRIGHT_CHANNEL=chrome npm test`. After building, `npm run test:ui` reruns just the browser tests. Playwright starts a local static server on port 4173; HTTP options and WebSocket room snapshots are mocked, so these checks need no API key or running backend. They cover room creation/join errors, sharing and keyboard navigation, player management, configuration of all five games, card privacy, swipe/hold gestures, scoring, stale actions and state transitions. They do not replace acceptance with real phones and live AI generation.
+
+Use `npm run format` to format frontend source, tests and configuration, and `npm run format:check` to verify formatting. Prettier uses a 100-character target; long copy is split into string fragments without changing the displayed text.
 
 To diagnose card generation, run `docker compose logs -f --tail 100 backend` and click **Ponów** in the game. Logs show requested, returned and valid card counts for each attempt, plus API exception types and HTTP status codes. Provider exception text is omitted because it can contain credentials. Accepted cards are preserved when a batch is incomplete; retry generates only the remaining cards.
 
@@ -49,7 +62,7 @@ The share icon beside the room number opens a compact popover with a copyable in
 
 Use the **Lobby / Gracze / Wyniki** tabs to switch between room activity, participant management and completed-game results. The participant roster lives only in **Gracze**, including during a game; before play the administrator can move/remove players there. During a game the first tab becomes **Gra**. Arrow keys, Home and End move between tabs. When play moves on (new game, turn, round, summary, or resume after a pause), everyone viewing another tab is returned to **Gra**; score changes, roster changes and pausing do not switch tabs. The administrator's rarely used room settings are tucked into the gear button beside the tabs; the password form and **Zakończ pokój** are grouped there, apart from the next-game setup. Settings remain accessible during a game; closing the room still requires confirmation. The menu closes on outside click or Escape.
 
-The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P**, **Szpieg**, **Rewolwer**, **10 sekund**, or **Losuj grę**. Random selection opens a wheel with fifteen red/yellow sectors, radial labels, a gold rim and hub, and a top pointer. Each game occupies three sectors, preserving equal chances; the selected sector stops under the pointer. Taboo, Gra na P, Rewolwer and 10 sekund open the shared three-step setup wizard. Szpieg opens its own round/role configuration. All five games are available directly and on the wheel. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen, so the lobby shows everyone the rules of all five games. After setup, the chosen game's rules stay visible until play starts. The text lives in `frontend/src/rules.ts`.
+The administrator chooses a game from a single-select dropdown: **Taboo**, **Gra na P**, **Szpieg**, **Rewolwer**, **10 sekund**, or **Losuj grę**. Random selection opens a wheel with fifteen red/yellow sectors, radial labels, a gold rim and hub, and a top pointer. Each game occupies three sectors, preserving equal chances; the selected sector stops under the pointer. Taboo, Gra na P, Rewolwer and 10 sekund open the shared three-step setup wizard. Szpieg opens its own round/role configuration. All five games are available directly and on the wheel. Reduced-motion preferences disable the spin animation. Game choice and the draw are local to the administrator's screen, so the lobby shows everyone the rules of all five games. After setup, the chosen game's rules stay visible until play starts. The text lives in `frontend/src/shared/rules/game-rules.ts`.
 
 ## Card generation
 
@@ -77,7 +90,7 @@ The scheduled player sees a prominent **Teraz Twoja tura!** banner and team-colo
 
 In all five games, each participant sees **Twoja drużyna: Żółci/Czerwoni** directly above their card during play (also during pause in the timed games). The card uses a subtle tint and border in that participant's team color, including the hidden-word view; this identity is independent of the describing team's turn indicator. A neutral administrator sees **Prowadzisz grę · bez drużyny** and neutral styling. The shared label template and inherited color variables also theme Spy/Revolver hold-to-reveal cards: covered cards have a dark team tint, revealed cards a light tint, and both have the same team border. Spy roles within a team always share the same covered surface, size and label. In `all` mode, scoring asks **Kto odgadł hasło?**, with equally sized **Zgadli Żółci · +1** and **Zgadli Czerwoni · +1** buttons; only the participant's own team gets the **Twoja drużyna** caption. Rules in the setup summary and pre-game view describe the selected guessing mode, who awards points, and that skips/violations penalize the describing team. Lobby rules explain both modes. These UI changes do not change scoring or add confirmation messages.
 
-In Taboo and Letter Game **team mode only**, the describer or administrator may drag the card right for `correct` (+1) or left for `violation` (−1). Existing buttons remain available, including the separate skip action. The pointer directive in `frontend/src/swipe-card.ts` shows the outcome while dragging and commits only on release past a threshold of 28% of card width, clamped to 72–120 CSS pixels. Short drags return to center; vertical gestures remain page scrolling. Pointer cancellation, a second pointer, window blur, page hiding, switching room tabs, disconnection, pause, timeout or a changed game/turn/card cancels the gesture. The captured context is checked again before calling the existing `resolve()` path, preserving its pending lock and server-side authorization/stale-card checks. Swipes are disabled in `all` mode, Spy, Revolver and guessing-only views. The team-mode rules and a small hint below the card explain the directions. No confirmation step or new scoring endpoint is added.
+In Taboo and Letter Game **team mode only**, the describer or administrator may drag the card right for `correct` (+1) or left for `violation` (−1). Existing buttons remain available, including the separate skip action. The pointer directive in `frontend/src/shared/directives/swipe-card.directive.ts` shows the outcome while dragging and commits only on release past a threshold of 28% of card width, clamped to 72–120 CSS pixels. Short drags return to center; vertical gestures remain page scrolling. Pointer cancellation, a second pointer, window blur, page hiding, switching room tabs, disconnection, pause, timeout or a changed game/turn/card cancels the gesture. The captured context is checked again before calling the existing `resolve()` path, preserving its pending lock and server-side authorization/stale-card checks. Swipes are disabled in `all` mode, Spy, Revolver and guessing-only views. The team-mode rules and a small hint below the card explain the directions. No confirmation step or new scoring endpoint is added.
 
 ## Gra na P (Letter Game)
 
@@ -140,6 +153,26 @@ Validation: 216 backend unit cases pass, including the new game's timer boundary
 ## Interface conventions
 
 Use yellow primary buttons for the next/main action, neutral secondary buttons for back and supporting controls, and underlined tertiary buttons for auxiliary actions. Destructive tertiary actions use red text. Keep cancel/exit at the left of horizontal action footers, then back/skip, with the primary action on the right. Administrator and player menus share these button variants. Share, settings, close and reorder icons use a common 44-pixel control with visible keyboard focus. Preserve the green correct-answer and team-colored scoring controls. Form controls keep 16-pixel text to avoid focus zoom on phones.
+
+## Frontend structure
+
+`frontend/src/main.ts` only bootstraps the application. `app.component.ts` and its template compose room views and own the application lifecycle.
+
+| Directory | Responsibility |
+| --- | --- |
+| `src/core/` | Typed server models, shared room signals, display helpers, session restoration and WebSocket transport. `RoomSession` coordinates incoming snapshots and delegates game-specific synchronization. |
+| `src/features/entry/` | Create/join forms and the landing page. |
+| `src/features/room/` | Header, sharing/settings, tabs, players and archived results. `RoomUi` holds signals shared by these views. |
+| `src/features/lobby/` | Game selection and lobby rules. |
+| `src/features/setup/` | Wizard steps, game draw and configuration validation. Validation functions are separate from forms and transport. |
+| `src/features/timed/` | Taboo, Letter and Ten Seconds: separate ready, active, review and summary views; `TimedGame` handles commands and optimistic scoring. |
+| `src/features/spy/` | Spy rounds, scoring and moderation. |
+| `src/features/revolver/` | Revolver view, transcript and action bar; its controller owns text submissions, AI wait state and pending actions. |
+| `src/shared/` | Reusable hold/secret-card controls, swipe directive, rules and summary components. |
+| `src/styles/` | Named global CSS sections imported in cascade order by `styles.css`. Control-specific styles live beside their component. |
+| `tests/` | Browser regression scenarios, room fixtures and a static server used only by tests. |
+
+Keep server commands and transient action locks in the corresponding game controller. The transport only authenticates, sends/receives messages and reconnects. UI state read across components uses signals so opening a popover or changing a tab updates every view that reads it. View hosts use `display: contents` to preserve the existing grid/flex layout when introducing component boundaries. Global CSS import order is intentional because later rules override shared defaults.
 
 ## Implementation notes
 

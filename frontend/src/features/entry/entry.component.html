@@ -1,0 +1,90 @@
+@if (state.session()) {
+  <section class="panel center">
+    <h1>Łączenie z pokojem…</h1>
+    <p>Przywracamy Twoją sesję.</p>
+    <button class="secondary" (click)="session.reset()">Wróć</button>
+  </section>
+} @else if (session.page === 'landing') {
+  <section class="hero">
+    <img class="logo" src="/logo-02.webp" alt="" />
+    <h1>No Pressure</h1>
+    <p>Wieczór pełen słów. Podzielcie się na drużyny, opisujcie hasła i zdobywajcie punkty.</p>
+    <button class="primary" (click)="session.page = 'create'">Utwórz pokój</button
+    ><button class="secondary" (click)="session.page = 'join'; session.team = 'yellow'">
+      Dołącz do pokoju
+    </button>
+  </section>
+} @else {
+  <section class="panel">
+    <h1>{{ session.page === 'create' ? 'Utwórz pokój' : 'Dołącz do pokoju' }}</h1>
+    <form (ngSubmit)="session.enter()">
+      @if (session.page === 'join') {
+        <label
+          >Numer pokoju<input
+            name="room"
+            [(ngModel)]="session.joinId"
+            required
+            pattern="[0-9]{6}"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="123456"
+        /></label>
+      }
+      <label
+        >Twój pseudonim<input
+          name="nickname"
+          [(ngModel)]="session.nickname"
+          required
+          maxlength="40"
+          placeholder="Jak mamy Cię nazywać?"
+      /></label>
+      <label
+        >Hasło pokoju<input
+          name="password"
+          [(ngModel)]="session.password"
+          type="password"
+          required
+          maxlength="128"
+      /></label>
+      <div class="field">
+        <span id="team-label" class="field-label">Drużyna</span>
+        <div class="segmented team-switch" role="group" aria-labelledby="team-label">
+          @for (t of state.teams; track t) {
+            <button
+              type="button"
+              [class]="session.team === t ? 'selected ' + t : ''"
+              [attr.aria-pressed]="session.team === t"
+              (click)="session.team = t"
+            >
+              {{ display.label(t) }}
+            </button>
+          }
+        </div>
+        @if (session.page === 'create') {
+          <button
+            class="host-only"
+            type="button"
+            [class.selected]="session.team === 'neutral'"
+            [attr.aria-pressed]="session.team === 'neutral'"
+            (click)="session.team = session.team === 'neutral' ? 'yellow' : 'neutral'"
+          >
+            <span aria-hidden="true">{{ session.team === 'neutral' ? '✓ ' : '' }}</span>Tylko
+            prowadzę, bez drużyny
+          </button>
+        }
+      </div>
+      <div class="action-footer">
+        <button
+          class="secondary"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="session.page = 'landing'"
+        >
+          ← Wstecz</button
+        ><button class="primary" type="submit" [disabled]="state.busy()">
+          {{ state.busy() ? 'Łączenie…' : session.page === 'create' ? 'Utwórz' : 'Dołącz' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

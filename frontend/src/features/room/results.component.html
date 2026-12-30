@@ -1,0 +1,52 @@
+@if (state.room(); as r) {
+  <section class="panel">
+    <h2>Wyniki pokoju</h2>
+    <h3>{{ display.winner(r.scores) }}</h3>
+    @for (s of r.games; track s.id; let i = $index) {
+      <details>
+        <summary>
+          Gra {{ i + 1 }} · {{ display.gameName(s.config) }}
+          @if (s.config.game_type === 'letter') {
+            · litera {{ s.config.allowed_letter }}
+          }
+          · {{ display.num(s.scores.yellow) }} : {{ display.num(s.scores.red) }}
+          @if (s.endedEarly) {
+            · zakończona wcześniej
+          }
+        </summary>
+        @if (s.config.game_type === 'spy') {
+          <p>Rozegrane rundy: {{ s.completedRounds }} / {{ s.config.rounds }}</p>
+          @for (round of s.spyRounds ?? []; track round.id) {
+            <app-spy-round-summary [summary]="round" />
+          }
+        }
+        @if (s.config.game_type === 'revolver') {
+          <p>Rozegrane hasła: {{ s.completedWords }} / {{ s.config.word_count }}</p>
+        }
+        @if (s.endedEarly && s.config.game_type !== 'spy' && s.config.game_type !== 'revolver') {
+          <p class="small muted">
+            Rozegrane tury: {{ s.turns.length }} z {{ s.config.rounds * 2 }}. Wynik obejmuje
+            zatwierdzone tury.
+          </p>
+        }
+        @for (t of s.turns; track t.id) {
+          <p>
+            Runda {{ t.round }} · {{ t.playerName }} · {{ display.label(t.team) }} ·
+            {{ display.num(t.scores?.yellow ?? 0) }} : {{ display.num(t.scores?.red ?? 0) }}
+          </p>
+          @for (a of t.attempts ?? []; track a.card.id) {
+            <div
+              class="small score-row"
+              [class.score-positive]="a.points > 0"
+              [class.score-negative]="a.points < 0"
+            >
+              {{ a.card.word }} · {{ display.signed(a.points) }} · {{ display.label(a.team) }}
+            </div>
+          }
+        }
+      </details>
+    } @empty {
+      <p>Nie zakończono jeszcze żadnej gry.</p>
+    }
+  </section>
+}

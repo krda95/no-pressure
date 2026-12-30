@@ -1,0 +1,89 @@
+<header class="topbar" [class.slim]="state.compact() && ui.roomTab() === 'main'">
+  <div class="brand"><img class="logo" src="/logo-02.webp" alt="" /> No Pressure</div>
+  @if (state.room(); as r) {
+    <div class="room-share">
+      <span class="room-code">Pokój {{ r.id }}</span>
+      <button
+        id="room-share-button"
+        class="icon-button room-share-button"
+        type="button"
+        title="Udostępnij pokój"
+        aria-label="Udostępnij pokój"
+        [attr.aria-expanded]="ui.shareOpen()"
+        aria-controls="room-share-panel"
+        (click)="ui.toggleShare()"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 16V3m-4 4 4-4 4 4M5 10v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9" />
+        </svg>
+      </button>
+      @if (ui.shareOpen()) {
+        <div
+          id="room-share-panel"
+          class="room-share-popover"
+          animate.enter="pop-in"
+          animate.leave="pop-out"
+          role="region"
+          aria-labelledby="room-share-title"
+        >
+          <div class="section-head">
+            <h3 id="room-share-title">Zaproś do pokoju</h3>
+            <button
+              class="icon-button"
+              type="button"
+              aria-label="Zamknij udostępnianie"
+              (click)="ui.closeShare(true)"
+            >
+              ×
+            </button>
+          </div>
+          <div class="share-link">
+            <label
+              >Link zaproszenia<input
+                readonly
+                [value]="ui.invite()"
+                (focus)="$any($event.target).select()" /></label
+            ><button id="room-share-copy" class="secondary" type="button" (click)="ui.copyInvite()">
+              {{ ui.inviteCopied() ? 'Skopiowano' : 'Kopiuj' }}
+            </button>
+          </div>
+          @if (!ui.shareQrError()) {
+            <img
+              class="share-qr"
+              [src]="ui.inviteQr()"
+              (error)="ui.shareQrError.set(true)"
+              width="240"
+              height="240"
+              [alt]="'Kod QR zaproszenia do pokoju ' + r.id"
+            />
+          } @else {
+            <p class="small" role="alert">
+              Nie udało się załadować kodu QR.
+              <button class="tertiary" type="button" (click)="ui.shareQrError.set(false)">
+                Spróbuj ponownie
+              </button>
+            </p>
+          }
+          <p class="small muted">
+            Zeskanuj kod aparatem telefonu. Połącz się z tym samym Wi-Fi i wpisz hasło pokoju.
+          </p>
+          @if (state.game()) {
+            <p class="small muted">
+              Nowe osoby dołączą jako widzowie i zagrają od następnej rozgrywki.
+            </p>
+          }
+        </div>
+      }
+    </div>
+  }
+</header>

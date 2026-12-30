@@ -1,0 +1,30 @@
+@let lobby = !state.game();
+<section class="panel">
+  <h2>Gracze</h2>
+  <div class="roster">
+    @for (t of state.teams; track t) {
+      <div class="roster-col" [class]="'col-' + t">
+        <h3>
+          <span class="team-dot" [class]="t"></span>{{ display.label(t)
+          }}<small>{{ state.players(t).length }}</small>
+        </h3>
+        @for (p of state.players(t); track p.id) {
+          <app-member [player]="p" [inLobby]="lobby" />
+        } @empty {
+          <p class="muted small empty">Brak graczy</p>
+        }
+      </div>
+    }
+  </div>
+  @if (state.players('neutral').length) {
+    <div class="roster-host">
+      <h3><span class="team-dot neutral"></span>{{ display.label('neutral') }}</h3>
+      @for (p of state.players('neutral'); track p.id) {
+        <app-member [player]="p" [inLobby]="lobby" />
+      }
+    </div>
+  }
+  @if (state.admin() && lobby) {
+    <p class="small hint">Dotknij gracza, aby przenieść go do innej drużyny.</p>
+  }
+</section>

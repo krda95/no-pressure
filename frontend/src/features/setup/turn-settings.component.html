@@ -1,0 +1,76 @@
+@if (setup.config.game_type === 'letter') {
+  <p>
+    Opisuj hasło wyłącznie słowami zaczynającymi się na wybraną literę. Zgadujący mogą odpowiadać
+    bez ograniczeń.
+  </p>
+  <p class="small">
+    Nie używaj hasła, jego odmian ani oczywistych pochodnych. Bez gestów i odgłosów. Naruszenia
+    oceniacie sami.
+  </p>
+  <label
+    >Litera opisu<input
+      [(ngModel)]="setup.config.allowed_letter"
+      (blur)="setup.config.allowed_letter = setup.normalizedLetter()"
+      maxlength="3"
+      autocapitalize="characters"
+      autocomplete="off"
+      spellcheck="false"
+      aria-describedby="letter-help"
+  /></label>
+  <p id="letter-help" class="small">
+    Wpisz jedną literę, np. P. Obowiązuje przez całą grę; Ł i L to różne litery.
+  </p>
+} @else if (setup.config.game_type === 'ten_seconds') {
+  <p>
+    Wymień jak najwięcej odpowiedzi na pytanie. Admin zalicza je przyciskiem +1. Jedna runda to po
+    jednej turze obu drużyn.
+  </p>
+  <p class="small">
+    Aby tylko prowadzić, wybierz rolę prowadzącego w zakładce Gracze. Grając w drużynie, naliczasz
+    punkty także podczas swojej tury.
+  </p>
+} @else {
+  <p>Opisuj hasło bez używania trzech zakazanych słów.</p>
+}
+<div class="field-grid">
+  <label
+    >Rundy<input
+      type="number"
+      min="1"
+      max="20"
+      inputmode="numeric"
+      [(ngModel)]="setup.config.rounds" /></label
+  ><label
+    >Czas tury (s)<input
+      type="number"
+      min="5"
+      max="300"
+      inputmode="numeric"
+      [(ngModel)]="setup.config.duration"
+  /></label>
+</div>
+@if (setup.config.game_type !== 'ten_seconds') {
+  <div class="field">
+    <span class="field-label">Kto zgaduje?</span>
+    <div class="choices">
+      <button
+        type="button"
+        class="choice"
+        [class.selected]="setup.config.mode === 'team'"
+        [attr.aria-pressed]="setup.config.mode === 'team'"
+        (click)="setup.config.mode = 'team'"
+      >
+        <b>Tylko drużyna</b><small>Zgaduje drużyna osoby opisującej.</small>
+      </button>
+      <button
+        type="button"
+        class="choice"
+        [class.selected]="setup.config.mode === 'all'"
+        [attr.aria-pressed]="setup.config.mode === 'all'"
+        (click)="setup.config.mode = 'all'"
+      >
+        <b>Wszyscy</b><small>Punkt dostaje drużyna, która zgadnie pierwsza.</small>
+      </button>
+    </div>
+  </div>
+}

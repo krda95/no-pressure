@@ -1,0 +1,116 @@
+@if (state.game(); as g) {
+  <section
+    class="panel game"
+    [class.playing]="state.playing()"
+    [class.my-turn]="state.myTurn()"
+    [style.--turn-accent]="
+      (g.turn?.team ?? g.next?.team) === 'red' ? 'var(--red-text)' : 'var(--yellow)'
+    "
+  >
+    @if (state.myTurn() && !state.playing()) {
+      <div class="your-turn-banner" role="status">
+        <span class="your-turn-symbol" aria-hidden="true">→</span>
+        <div>
+          <strong>Teraz Twoja tura!</strong>
+          <p>
+            {{
+              g.config.game_type === 'ten_seconds'
+                ? 'Przygotuj się do wymieniania odpowiedzi i przytrzymaj przycisk rozpoczęcia.'
+                : 'Przygotuj się do opisywania haseł i przytrzymaj przycisk rozpoczęcia.'
+            }}
+          </p>
+        </div>
+      </div>
+    }
+    <div class="section-head">
+      <h2>{{ display.gameName(g.config) }}</h2>
+      <span class="muted"
+        >Runda {{ g.next?.round ?? g.config.rounds }} / {{ g.config.rounds }}</span
+      >
+    </div>
+    <p class="game-category">
+      <span>Kategoria:</span> <strong>{{ display.categoryLabel(g.config.category) }}</strong>
+    </p>
+    @if (g.config.game_type === 'letter' && !(state.playing() && state.active())) {
+      <p class="small">
+        Opisuj wyłącznie słowami na <b>{{ g.config.allowed_letter }}</b>. Zgadujący odpowiadają bez
+        ograniczeń.
+      </p>
+    }
+    <div class="game-scores">
+      Wynik gry: <b>Żółci {{ display.num(g.scores.yellow) }}</b> ·
+      <b>Czerwoni {{ display.num(g.scores.red) }}</b>
+    </div>
+    @if (g.state === 'TURN_REVIEW' && g.config.game_type !== 'ten_seconds') {
+      <p class="small muted">
+        Suma punktów za hasła: zgadnięte +1, pominięcie lub naruszenie −1. Bieżąca tura jest
+        wliczona; wynik można poprawić przed zatwierdzeniem.
+      </p>
+    }
+    @if (g.refilling && g.state !== 'GENERATING') {
+      <p class="small muted" role="status">
+        Uzupełniamy karty w tle. W zapasie: {{ g.cardsRemaining }}.
+      </p>
+    }
+    @if (g.error) {
+      <div class="error">
+        {{ g.error }}
+        @if (state.admin()) {
+          <button class="secondary" (click)="connection.send('retry')">Ponów</button>
+        }
+      </div>
+    }
+    @if (g.state === 'GENERATING') {
+      <app-turn-generating />
+    } @else if (g.state === 'READY' || g.state === 'BETWEEN_TURNS') {
+      <app-turn-ready />
+    } @else if (g.state === 'TURN_ACTIVE' || g.state === 'TURN_PAUSED') {
+      <app-turn-active />
+    } @else if (g.state === 'TURN_REVIEW') {
+      <app-turn-review />
+    } @else if (g.state === 'GAME_FINISHED') {
+      <app-turn-summary />
+    }
+    @if (['GENERATING', 'READY'].includes(g.state)) {
+      <details class="rules" open>
+        <summary>Zasady gry</summary>
+        <app-game-rules [gameId]="g.config.game_type ?? 'taboo'" [mode]="g.config.mode" />
+      </details>
+    }
+    @if (
+      state.admin() &&
+      ['READY', 'BETWEEN_TURNS', 'TURN_ACTIVE', 'TURN_PAUSED', 'TURN_REVIEW'].includes(g.state)
+    ) {
+      <details>
+        <summary>Przyszłe tury</summary>
+        @for (slot of state.future(); track slot.id; let i = $index) {
+          <div class="person">
+            <span
+              >{{ slot.round }} · {{ state.name(slot.player) }} ·
+              {{ display.label(slot.team) }}</span
+            >
+            <div>
+              <button
+                class="icon-button"
+                type="button"
+                aria-label="Przesuń turę wcześniej"
+                [disabled]="i < 2"
+                (click)="timed.move(i, -1)"
+              >
+                ↑</button
+              ><button
+                class="icon-button"
+                type="button"
+                aria-label="Przesuń turę później"
+                [disabled]="i + 2 >= state.future().length"
+                (click)="timed.move(i, 1)"
+              >
+                ↓
+              </button>
+            </div>
+          </div>
+        }
+      </details>
+    }
+  </section>
+}

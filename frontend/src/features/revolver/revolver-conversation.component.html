@@ -1,0 +1,35 @@
+@if (state.game(); as g) {
+  @let w = g.word!;
+  <section class="revolver-conversation" aria-labelledby="conversation-title">
+    <h3 id="conversation-title">Rozmowa przy tym haśle</h3>
+    <ol class="revolver-history" reversed>
+      @for (row of revolver.conversationRows(); track row.n) {
+        <li>
+          <span class="team-dot" [class]="row.team" aria-hidden="true"></span
+          ><span class="revolver-words"
+            ><span class="sr-only">{{ display.label(row.team) }}, podpowiedź: </span
+            ><strong>{{ row.clue }}</strong
+            ><span aria-hidden="true"> → </span>
+            @if (row.guess) {
+              <span class="sr-only">, odpowiedź: </span
+              ><strong class="entry-in">{{ row.guess }}</strong>
+            } @else {
+              <span class="muted">…</span>
+            }</span
+          ><small
+            >{{ state.name(row.from) }}
+            @if (row.to) {
+              <span aria-hidden="true"> → </span><span class="sr-only">, </span
+              >{{ state.name(row.to) }}
+            }
+          </small>
+        </li>
+      } @empty {
+        <li class="small muted">Czekamy na pierwszą podpowiedź.</li>
+      }
+    </ol>
+    @if (!state.admin() && revolver.speakerIsBot() && !w.aiPending) {
+      <p class="small muted">Prowadzący uruchomi wypowiedź AI.</p>
+    }
+  </section>
+}
