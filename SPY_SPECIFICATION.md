@@ -25,13 +25,12 @@ Gra polega na zdemaskowaniu szpiegów, którzy nie znają wylosowanej lokalizacj
 Administrator przed rozpoczęciem gry konfiguruje:
 
 - Number of Rounds – liczba rund.
-- Number of Spies – Yellow Team – liczba szpiegów w żółtej drużynie.
-- Number of Spies – Red Team – liczba szpiegów w czerwonej drużynie.
+- Number of Spies – łączna liczba szpiegów, losowanych spośród wszystkich uczestników.
 - Admin Participation – udział administratora jako gracza lub wyłącznie moderatora.
 
-Domyślnie jeden szpieg na drużynę.
+Domyślnie jeden szpieg w całej grze.
 
-Każda drużyna musi posiadać przynajmniej jednego zwykłego gracza. Konfiguracja musi uwzględniać liczbę aktywnych zawodników w każdej drużynie.
+Liczba szpiegów wynosi od 1 do liczby aktywnych uczestników. Każda drużyna musi mieć gracza, ale może składać się wyłącznie ze szpiegów. Dozwolona jest świadoma konfiguracja, w której wszyscy uczestnicy są szpiegami (np. 6 szpiegów przy 3 na 3).
 
 Administrator, który nie uczestniczy w grze, nie jest uwzględniany w liczbie aktywnych graczy ani podczas losowania ról.
 
@@ -41,7 +40,7 @@ Administrator, który nie uczestniczy w grze, nie jest uwzględniany w liczbie a
 
 - Otrzymuje prywatną kartę z wylosowaną lokalizacją.
 - Zna lokalizację, ale nie zna tożsamości szpiegów.
-- Odpowiada ustnie na pytania administratora.
+- Odpowiada ustnie na pytania aktualnego pytającego.
 - Próbuje udowodnić, że zna lokalizację, jednocześnie nie zdradzając zbyt wielu szczegółów.
 - Może wskazać dowolnego innego aktywnego gracza jako szpiega.
 
@@ -65,8 +64,8 @@ Szpieg nie jest przeciwnikiem własnej drużyny.
 - Jest pełnoprawnym uczestnikiem rozgrywki.
 - Może zostać wylosowany jako szpieg.
 - Otrzymuje prywatną kartę zgodnie z przydzieloną rolą.
-- Nie ma dostępu do ukrytych informacji o innych graczach.
-- Prowadzi rozgrywkę i zadaje pytania.
+- Domyślnie zna wyłącznie własną kartę. Może świadomie podejrzeć role i miejsce.
+- Prowadzi rozgrywkę; zadaje pytania zgodnie z kolejką jak pozostali gracze.
 - Może zdobywać punkty dla swojej drużyny.
 - Posiada dodatkowy panel administracyjny.
 
@@ -75,7 +74,7 @@ Szpieg nie jest przeciwnikiem własnej drużyny.
 - Nie uczestniczy w rozgrywce jako zawodnik.
 - Nie otrzymuje roli.
 - Nie zdobywa punktów.
-- Wyłącznie moderuje rozgrywkę i zarządza jej stanem.
+- Moderuje rozgrywkę, zarządza jej stanem i jako jedyny zadaje pytania.
 
 ### Uprawnienia administratora
 
@@ -112,41 +111,27 @@ Należy wykorzystać istniejący mechanizm generowania treści przez AI, jeśli 
 
 ### Pytania
 
-Przed rozpoczęciem gry AI generuje jednorazowo 20 uniwersalnych pytań naprowadzających.
+Przed rozpoczęciem gry AI przygotowuje osobny zestaw 10 pytań na każde hasło.
 
-Wymagania:
-
-- Pytania są niezależne od konkretnych lokalizacji.
-- Ta sama pula pytań jest dostępna przez wszystkie rundy.
-- Nie generujemy dodatkowych pytań podczas gry.
-- Administrator może dowolnie wybierać, pomijać lub powtarzać pytania.
-- Administrator może zadawać własne pytania, bez wpisywania ich do aplikacji.
-- Nie zapisujemy informacji o wykorzystanych pytaniach.
-- Nie synchronizujemy aktualnego pytania z urządzeniami graczy.
-- Wykorzystanie wszystkich pytań nie kończy rundy.
-- Pytania nie mogą zdradzać lokalizacji administratorowi, jeżeli jest szpiegiem.
-
-Przykłady:
-
-- Do people work in this place?
-- How often do you visit this place?
-- Is it usually crowded?
-- Would you take a child there?
-- What would you normally wear there?
-- Can you spend an entire day there?
-- Is it expensive to visit this place?
-- What sounds can you hear there?
+- Pytania powstają bez znajomości lokalizacji i nie zdradzają miejsca.
+- Zestawy zawierają pytania proste oraz konkretniejsze, wymagające wyliczenia lub uzasadnienia, np. „Wymień trzy charakterystyczne cechy tego miejsca” i „Podaj dwa dźwięki kojarzące się z tym miejscem”.
+- Pytania nie powtarzają się między rundami jednej gry. Backend odrzuca duplikaty tekstowe; zróżnicowanie treści zapewnia instrukcja generowania.
+- Zestaw pozostaje taki sam przez rundę, także po ponownym połączeniu.
+- Propozycje widzą administrator oraz aktualny pytający. Mogą korzystać z nich dowolnie lub zadawać własne pytania ustnie.
+- „Następne pytanie” przesuwa kolejkę pytających; nie wybiera pytania z listy ani odpowiadającego.
+- Nie generujemy treści podczas rundy. Wykorzystanie listy nie kończy rundy.
+- Nie zapisujemy treści wypowiedzianych pytań ani odpowiedzi.
 
 ## 7. Rozpoczęcie rundy
 
 Po rozpoczęciu każdej rundy backend:
 
 1. Wybiera kolejną lokalizację z wygenerowanej puli.
-2. Losuje skonfigurowaną liczbę szpiegów w każdej drużynie.
+2. Losuje skonfigurowaną łączną liczbę szpiegów spośród wszystkich uczestników, bez podziału na drużyny.
 3. Przydziela pozostałym graczom rolę Regular Player.
 4. Przywraca wszystkich zawodników wyeliminowanych w poprzedniej rundzie.
 5. Udostępnia każdemu graczowi jego prywatną kartę.
-6. Rozpoczyna rundę.
+6. Ukrywa podgląd administratora i rozpoczyna rundę z następnym pytającym.
 
 Role są losowane ponownie przed każdą rundą.
 
@@ -154,13 +139,14 @@ Punktacja drużyn nie jest resetowana.
 
 ## 8. Przebieg rozgrywki
 
-- Administrator zadaje pytania naprowadzające.
-- Gracze odpowiadają ustnie, naprzemiennie z obu drużyn.
-- Kolejność odpowiedzi ustalana jest przez uczestników lub administratora poza aplikacją.
-- Aplikacja nie przechowuje kolejności odpowiadania.
-- Aplikacja nie rejestruje pytań ani odpowiedzi.
-- Nie ma timera ani limitu pytań.
-- Wyeliminowani zawodnicy nie uczestniczą dalej w aktualnej rundzie.
+- W trybie „Gram i prowadzę” drużyny pytają naprzemiennie. Każda ma osobną, ustaloną na początku gry kolejkę osób.
+- W drużynie każdy uprawniony gracz pyta przed ponownym obiegiem. Mniejsza drużyna rozpoczyna swój kolejny obieg niezależnie od większej.
+- Kolejka trwa między hasłami, bez resetu do administratora. Role szpiegów nie wpływają na kolejność pytania.
+- Wyeliminowane osoby są pomijane. Jeżeli cała drużyna odpadła, pyta druga. Jeżeli odpadli wszyscy, aplikacja pokazuje brak aktywnego pytającego; administrator nadal może zakończyć rundę lub przywrócić gracza.
+- W trybie „Tylko prowadzę” pytania zadaje wyłącznie administrator.
+- Pytający sam wybiera ustnie odpowiadającego; nie może pytać siebie. Aplikacja nie wybiera ani nie przechowuje odpowiadającego.
+- Po odpowiedzi aktualny pytający lub administrator naciska „Następne pytanie”. Równoczesne kliknięcia przesuwają kolejkę tylko raz.
+- Nie ma timera ani limitu pytań. Rozmowa odbywa się na głos.
 
 ## 9. Wskazanie szpiega
 
@@ -254,7 +240,7 @@ Widok gracza powinien zawierać wyłącznie:
 - Prywatną kartę z lokalizacją lub informacją „You are a Spy”.
 - Status uczestnictwa w rundzie.
 
-Gracze nie posiadają żadnych przycisków związanych z przebiegiem rozgrywki.
+Aktualny pytający widzi 10 propozycji i przycisk „Następne pytanie”. Pozostali widzą informację, kto pyta.
 
 ### Eliminated Player View
 
@@ -288,11 +274,11 @@ Lista uczestników zawierająca:
 - Przycisk Eliminate dla aktywnych graczy.
 - Przycisk Restore dla wyeliminowanych graczy.
 
-Lista nie może ujawniać ukrytych ról podczas rundy.
+Lista domyślnie nie ujawnia ról. Osobny przycisk „Podejrzyj role i miejsce” pobiera i odsłania sekrety tylko administratorowi. Może je ponownie ukryć. Nowa runda i przekazanie administracji nie przenoszą uprawnienia podglądu.
 
 ### Suggested Questions
 
-- Zwijana sekcja zawierająca 20 wygenerowanych pytań.
+- Zwijana sekcja zawierająca 10 pytań bieżącej rundy.
 - Pytania wyświetlane jako zwykła lista.
 - Brak przycisku generowania dodatkowych pytań.
 - Brak mechanizmu oznaczania pytań jako wykorzystane.
@@ -361,10 +347,9 @@ Nazewnictwo endpointów i struktury danych należy dostosować do istniejącej a
 
 - Backend jest jedynym źródłem prawdy o stanie gry.
 - Wyłącznie administrator może modyfikować punktację i statusy graczy oraz zarządzać rundami.
-- Lokalizacja nie może być przesyłana do klienta szpiega przed zakończeniem rundy.
-- Pełna lista ról nie może być wysyłana do klientów podczas aktywnej rundy.
+- Lokalizacja i role innych uczestników nie są przesyłane do klienta szpiega podczas rundy, poza świadomie uruchomionym podglądem administratora.
 - Pełna pula przyszłych lokalizacji pozostaje po stronie backendu.
-- Playing Admin nie może otrzymywać dodatkowych informacji o ukrytych rolach ani aktualnej lokalizacji, jeśli jest szpiegiem.
+- Podgląd administratora wymaga osobnej akcji; domyślny stan nie zawiera sekretów poza własną kartą.
 - Ponowne połączenie gracza nie może zmieniać jego roli, punktacji ani statusu.
 - Aktualizacje punktacji i statusów powinny być atomowe.
 - Należy wykorzystać istniejący mechanizm wygasania nieaktywnych pokojów.
@@ -376,7 +361,11 @@ Ograniczamy zakres testów do najważniejszych unit testów.
 Scenariusze:
 
 - Walidacja konfiguracji liczby szpiegów.
-- Prawidłowe losowanie ról w obu drużynach.
+- Globalne losowanie ról, także wariant, w którym wszyscy są szpiegami.
+- Rotacja osób i drużyn, nierówne zespoły, eliminacje i kontynuacja między hasłami.
+- Uprawnienia pytającego i administratora oraz odrzucanie powtórzonych kliknięć.
+- Osobne zestawy 10 pytań i zachowanie ich po ponownym połączeniu.
+- Jawny podgląd administratora, jego ukrywanie, reset i przekazanie administracji.
 - Wykluczenie non-playing admina z losowania.
 - Ukrywanie lokalizacji przed szpiegami.
 - Ukrywanie ról przed uczestnikami.

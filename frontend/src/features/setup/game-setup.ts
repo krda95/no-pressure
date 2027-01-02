@@ -1,5 +1,4 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { display } from '../../core/display';
 import { Config, GameId, Team } from '../../core/models';
 import { RoomConnection } from '../../core/room-connection';
 import { RoomState } from '../../core/room-state';
@@ -82,8 +81,7 @@ export class GameSetup {
     this.config.word_count ??= 20;
     this.config.max_attempts ??= 5;
     this.config.ai_team ??= null;
-    this.config.yellow_spies ??= 1;
-    this.config.red_spies ??= 1;
+    this.config.spy_count ??= 1;
     this.config.admin_playing ??= this.state.myTeam() !== 'neutral';
   }
 
@@ -187,17 +185,17 @@ export class GameSetup {
         min: 1,
         max: 20,
       },
-      ...this.state.teams.map((team) => ({
-        key: team === 'yellow' ? ('yellow_spies' as const) : ('red_spies' as const),
-        label: `Szpiedzy · ${display.label(team)}`,
-        hint: `Gracze: ${this.participantCount(team)}`,
-        min: 0,
-        max: Math.max(0, this.participantCount(team) - 1),
-      })),
+      {
+        key: 'spy_count' as const,
+        label: 'Liczba szpiegów',
+        hint: 'Losowani spośród wszystkich uczestników przy każdym haśle.',
+        min: 1,
+        max: this.participantCount('yellow') + this.participantCount('red'),
+      },
     ];
   }
 
-  spyStep(key: 'rounds' | 'yellow_spies' | 'red_spies', value: number) {
+  spyStep(key: 'rounds' | 'spy_count', value: number) {
     this.config[key] = value;
   }
 }

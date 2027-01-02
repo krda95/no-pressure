@@ -15,17 +15,22 @@ def participants(room, config):
     e.require(not config["admin_playing"] or any(p["id"] == room["admin"] for p in players),
               "Grający administrator musi należeć do drużyny")
     e.require(4 <= len(players) <= 20, "Szpieg wymaga od 4 do 20 aktywnych graczy")
-    e.require(config["yellow_spies"] + config["red_spies"] > 0, "W grze musi uczestniczyć przynajmniej jeden szpieg")
-    for team in e.TEAMS:
-        count = config[f"{team}_spies"]
-        e.require(0 <= count < sum(p["team"] == team for p in players),
-                  "Każda drużyna musi mieć przynajmniej jednego zwykłego gracza")
+    e.require(1 <= config["spy_count"] <= len(players),
+              "Liczba szpiegów musi wynosić od 1 do liczby uczestników")
+    e.require(all(any(p["team"] == team for p in players) for team in e.TEAMS),
+              "Każda drużyna musi mieć przynajmniej jednego gracza")
     return [{k: p[k] for k in ("id", "nickname", "team")} for p in players]
 
 
 def new_game(room, config):
+    roster = participants(room, config)
+    queues = {t: [p["id"] for p in roster if p["team"] == t] for t in e.TEAMS}
+    for queue in queues.values():
+        random.shuffle(queue)
     return {"id": e.uid(), "config": config, "state": "GENERATING", "error": None,
-            "refilling": True, "participants": participants(room, config), "locations": [],
+            "refilling": True, "participants": roster, "question_queues": queues,
+            "question_cursors": dict.fromkeys(e.TEAMS, 0), "question_team": 0,
+            "questioner": None, "question_id": None, "locations": [],
             "questions": [], "round": None, "rounds": [], "index": 0,
             "turn": None, "preview": False}
 
@@ -41,13 +46,34 @@ def start_round(game):
     e.require(index < game["config"]["rounds"] and len(game["locations"]) > index,
               "Brak kolejnej rundy lub lokalizacji")
     roles = {p["id"]: "regular" for p in game["participants"]}
-    for team in e.TEAMS:
-        candidates = [p["id"] for p in game["participants"] if p["team"] == team]
-        for pid in random.sample(candidates, game["config"][f"{team}_spies"]):
-            roles[pid] = "spy"
+    candidates = list(roles)
+    for pid in random.sample(candidates, game["config"]["spy_count"]):
+        roles[pid] = "spy"
     game["round"] = {"id": e.uid(), "round": index + 1, "location": game["locations"][index],
-                     "roles": roles, "eliminated": [], "scores": dict.fromkeys(e.TEAMS, 0)}
+                     "roles": roles, "eliminated": [], "revealed_to": None,
+                     "scores": dict.fromkeys(e.TEAMS, 0)}
     game.update(state="ROUND_ACTIVE", index=index)
+    next_questioner(game)
+
+
+def next_questioner(game):
+    """Alternate teams and exhaust each team's queue before repeating a member."""
+    game["question_id"] = e.uid()
+    game["questioner"] = None
+    if not game["config"]["admin_playing"]:
+        return
+    for offset in range(2):
+        team_index = (game["question_team"] + offset) % 2
+        team = e.TEAMS[team_index]
+        queue = game["question_queues"][team]
+        cursor = game["question_cursors"][team]
+        for step in range(len(queue)):
+            candidate = queue[(cursor + step) % len(queue)]
+            if candidate not in game["round"]["eliminated"]:
+                game["questioner"] = candidate
+                game["question_cursors"][team] = cursor + step + 1
+                game["question_team"] = 1 - team_index
+                return
 
 
 def end_round(game):
@@ -73,11 +99,20 @@ def adjust_score(game, team, delta):
 
 def command(room, pid, msg):
     game = room["game"]
-    e.require(pid == room["admin"], "Administrator only")
+    action = msg.get("action")
+    if action != "spyQuestion":
+        e.require(pid == room["admin"], "Administrator only")
     e.require(game["id"] == msg.get("gameId"), "Stale game")
     current = game["round"]
     e.require(msg.get("roundId") == (current["id"] if current else None), "Stale round")
-    action = msg.get("action")
+    if action == "spyQuestion":
+        e.require(game["state"] == "ROUND_ACTIVE", "Runda nie jest aktywna")
+        e.require(pid == room["admin"] or
+                  game["config"]["admin_playing"] and pid == game["questioner"],
+                  "Teraz kolej innego pytającego")
+        e.require(msg.get("questionId") == game["question_id"], "Stale question")
+        next_questioner(game)
+        return
     if action == "spyNext":
         start_round(game)
         return
@@ -90,7 +125,10 @@ def command(room, pid, msg):
                   "Brak rundy do punktowania")
     else:
         e.require(game["state"] == "ROUND_ACTIVE", "Runda nie jest aktywna")
-    if action == "spyScore":
+    if action == "spyReveal":
+        e.require(type(msg.get("revealed")) is bool, "Invalid reveal")
+        current["revealed_to"] = pid if msg["revealed"] else None
+    elif action == "spyScore":
         team, delta = msg.get("team"), msg.get("delta")
         e.require(team in e.TEAMS and type(delta) is int and -100 <= delta <= 100 and delta != 0,
                   "Podaj całkowitą korektę punktów od −100 do 100")
@@ -108,6 +146,9 @@ def command(room, pid, msg):
             current["eliminated"].append(target)
         elif not eliminated and target in current["eliminated"]:
             current["eliminated"].remove(target)
+        if game["config"]["admin_playing"] and (game["questioner"] in current["eliminated"]
+                                                or game["questioner"] is None):
+            next_questioner(game)
     elif action == "spyEnd":
         end_round(game)
     else:
@@ -140,11 +181,16 @@ def snapshot(game, pid, admin):
             data["privateCard"] = {"role": role}
             if role == "regular":
                 data["privateCard"]["location"] = current["location"]
+        data["questioner"] = game["questioner"] if game["config"]["admin_playing"] else None
+        data["questionId"] = game["question_id"]
+        if admin and current.get("revealed_to") == pid:
+            data["revealedRound"] = public_round(game, current)
         if admin:
             data["participants"] = [dict(p, eliminated=p["id"] in current["eliminated"])
                                     for p in game["participants"]]
-    if admin and game["state"] in ("READY", "ROUND_ACTIVE"):
-        data["questions"] = list(game["questions"])
+    if game["state"] == "ROUND_ACTIVE" and (admin or pid == game["questioner"]):
+        start = game["index"] * 10
+        data["questions"] = list(game["questions"][start:start + 10])
     if admin and game["round"]:
         data["lastScore"] = game["round"].get("last_score")
     if game["round"] and game["state"] in ("ROUND_SUMMARY", "GAME_FINISHED"):

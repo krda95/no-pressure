@@ -153,7 +153,7 @@ W ustawieniach dodajecie **gracza AI** do wybranej drużyny. AI na zmianę podpo
 
 ### Szpieg
 
-Każdy dostaje tajną kartę. Większość widzi na niej to samo miejsce, a szpiedzy tylko informację, że są szpiegami. Zadawajcie sobie pytania i sprawdźcie, kto kręci.
+Każdy dostaje tajną kartę. Zwykli gracze widzą to samo miejsce, a szpiedzy tylko informację, że są szpiegami. Zadawajcie sobie pytania i sprawdźcie, kto kręci.
 
 <p>
   <img src="docs/screenshots/szpieg-ustawienia.png" width="23%" alt="Ustawienia Szpiega: liczba rund i szpiegów w każdej drużynie">
@@ -165,9 +165,9 @@ Każdy dostaje tajną kartę. Większość widzi na niej to samo miejsce, a szpi
 - Kartę odsłaniasz, **przytrzymując ją palcem**. Pilnuj, kto patrzy.
 - Trafne wskazanie szpiega: **+2**. Pudło: **−1**.
 - Szpieg w każdej chwili może zgadywać miejsce. Trafi: **+3** i koniec rundy. Nie trafi: **−1** i odpada z rundy.
-- Sami ustalacie, ilu szpiegów ma każda drużyna.
+- Ustalacie łączną liczbę szpiegów, a gra losuje ich od nowa przy każdym haśle. Możecie nawet ustawić, że wszyscy są szpiegami.
 
-Administrator przyznaje punkty, cofa pomyłki i oznacza, kto odpadł. Gdy skończą się pomysły, ma pod ręką **20 pytań**. Po rundzie wszyscy widzą miejsce i role.
+Administrator przyznaje punkty, cofa pomyłki i oznacza, kto odpadł. Gdy też gra, pytający rotują między drużynami i osobami; gdy tylko prowadzi, sam zadaje pytania. Każde hasło ma **10 innych propozycji pytań**, widocznych dla pytającego i administratora. Pytający sam wybiera odpowiadającego na głos, a kolejkę przesuwa on lub administrator. Role pozostają tajne; administrator może je świadomie podejrzeć. Po rundzie wszyscy widzą miejsce i role.
 
 <p>
   <img src="docs/screenshots/szpieg-prowadzacy.png" width="30%" alt="Panel administratora: punktacja drużyn i lista uczestników rundy">

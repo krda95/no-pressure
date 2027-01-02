@@ -60,3 +60,22 @@ test('draws an available game and opens its configuration', async ({ page }) => 
   await page.getByRole('button', { name: /^Zagraj w / }).click();
   await expect(page.getByRole('heading', { name: /Rozgrywka|Szpieg/ })).toBeVisible();
 });
+
+test('spy accepts six spies for six players and sends only the total count', async ({ page }) => {
+  const snapshot = room();
+  snapshot.players.push(
+    { id: 'y3', nickname: 'Ewa', team: 'yellow', waiting: false, connected: true },
+    { id: 'r3', nickname: 'Adam', team: 'red', waiting: false, connected: true },
+  );
+  const connection = await openRoom(page, snapshot);
+  await page.getByLabel('Wybierz grę').selectOption('spy');
+  await page.getByRole('button', { name: 'Zagraj w Szpiega', exact: true }).click();
+  const more = page.getByRole('button', { name: 'Więcej: Liczba szpiegów', exact: true });
+  for (let i = 1; i < 6; i++) await more.click();
+  await expect(more).toBeDisabled();
+  await expect(page.getByText('Wszyscy uczestnicy będą szpiegami.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Rozpocznij grę', exact: true }).click();
+  expect(connection.messages[0]).toMatchObject({ action: 'setup', config: { spy_count: 6 } });
+  expect(connection.messages[0].config).not.toHaveProperty('yellow_spies');
+  expect(connection.messages[0].config).not.toHaveProperty('red_spies');
+});

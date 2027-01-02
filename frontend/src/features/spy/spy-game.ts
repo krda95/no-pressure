@@ -16,8 +16,21 @@ export class SpyGame {
 
   act(action: string, fields: Record<string, unknown> = {}) {
     const game = this.state.game();
-    if (!game || !this.state.admin() || !this.state.connected()) return;
+    if (!game || !this.state.connected()) return;
+    if (
+      !this.state.admin() &&
+      !(action === 'spyQuestion' && game.questioner === this.state.room()?.me)
+    )
+      return;
     this.connection.send(action, { ...fields, gameId: game.id, roundId: game.roundId ?? null });
+  }
+
+  nextQuestion() {
+    this.act('spyQuestion', { questionId: this.state.game()?.questionId });
+  }
+
+  reveal() {
+    this.act('spyReveal', { revealed: !this.state.game()?.revealedRound });
   }
 
   score(team: Team, delta: number) {

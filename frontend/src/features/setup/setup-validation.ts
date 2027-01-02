@@ -38,20 +38,10 @@ export function spySetupProblem(config: Config, room: Room | null) {
   }
   if (total < 4) return `Potrzeba co najmniej 4 graczy. Teraz: ${total}.`;
   if (total > 20) return `Może grać najwyżej 20 osób. Teraz: ${total}.`;
-  const spiesByTeam: [Team, number][] = [
-    ['yellow', config.yellow_spies ?? 0],
-    ['red', config.red_spies ?? 0],
-  ];
-  for (const [team, spies] of spiesByTeam) {
+  for (const team of ['yellow', 'red'] as Team[]) {
     if (!counts[team]) return `${display.label(team)} nie mają żadnego gracza.`;
-    if (spies >= counts[team]) {
-      return (
-        `${display.label(team)}: szpiegów może być najwyżej ${counts[team] - 1}, ` +
-        'bo potrzebny jest też zwykły gracz.'
-      );
-    }
   }
-  if (!config.yellow_spies && !config.red_spies) return 'Wybierz co najmniej jednego szpiega.';
+  if (!isIntegerInRange(config.spy_count ?? 0, 1, total)) return `Ustaw od 1 do ${total} szpiegów.`;
   return '';
 }
 

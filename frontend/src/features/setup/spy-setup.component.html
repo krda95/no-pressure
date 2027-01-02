@@ -79,6 +79,11 @@
       </div>
     </div>
   </div>
+  @if (
+    setup.config.spy_count === setup.participantCount('yellow') + setup.participantCount('red')
+  ) {
+    <p role="status">Wszyscy uczestnicy będą szpiegami.</p>
+  }
   <p class="spy-problem" role="status">{{ setup.spyProblem() }}</p>
   <div class="action-footer">
     <button class="tertiary" type="button" (click)="setup.showSetup.set(false)">Anuluj</button

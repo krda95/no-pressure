@@ -70,17 +70,43 @@
           </div>
         }
       </div>
+      <div class="spy-status" role="status">
+        @if (g.config.admin_playing) {
+          <p>
+            Pyta: <b>{{ g.questioner ? state.name(g.questioner) : 'Brak aktywnych graczy' }}</b>
+          </p>
+        } @else {
+          <p>
+            Pytania zadaje prowadzący: <b>{{ state.name(state.room()?.admin) }}</b>
+          </p>
+        }
+      </div>
+      @if (state.admin() || g.questioner === state.room()?.me) {
+        @if (g.questions?.length) {
+          <details>
+            <summary>Proponowane pytania ({{ g.questions.length }})</summary>
+            <ol class="spy-questions">
+              @for (question of g.questions; track $index) {
+                <li>{{ question }}</li>
+              }
+            </ol>
+          </details>
+        }
+        <button
+          class="secondary"
+          [disabled]="!state.connected() || (g.config.admin_playing && !g.questioner)"
+          (click)="spy.nextQuestion()"
+        >
+          Następne pytanie
+        </button>
+      }
       @if (state.admin()) {
         <div class="spy-admin" role="group" aria-label="Panel administratora">
-          @if (g.questions?.length) {
-            <details>
-              <summary>Proponowane pytania ({{ g.questions.length }})</summary>
-              <ol class="spy-questions">
-                @for (question of g.questions; track $index) {
-                  <li>{{ question }}</li>
-                }
-              </ol>
-            </details>
+          <button class="secondary" [disabled]="!state.connected()" (click)="spy.reveal()">
+            {{ g.revealedRound ? 'Ukryj role i miejsce' : 'Podejrzyj role i miejsce' }}
+          </button>
+          @if (g.revealedRound; as round) {
+            <app-spy-round-summary [summary]="round" />
           }
           <h3>Punktacja</h3>
           <p class="small">Wskazanie szpiega +2 / −1. Odgadnięcie miejsca +3 / −1.</p>

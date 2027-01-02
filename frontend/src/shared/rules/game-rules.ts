@@ -37,7 +37,14 @@ export const RULES = {
     intro: 'Wszyscy poza szpiegami znają to samo miejsce. Zadawajcie pytania i znajdźcie szpiegów.',
     points: [
       'Przytrzymaj swoją kartę, aby ją odsłonić. Uważaj, kto patrzy.',
-      'Pytajcie się nawzajem na głos. Odpowiadaj tak, żeby nie zdradzić miejsca.',
+      'Gdy administrator gra, pytający zmieniają się naprzemiennie między drużynami. ' +
+        'Każdy w drużynie pyta raz przed powtórzeniem kolejki. Kolejka trwa między hasłami. ' +
+        'Wyeliminowani są pomijani. Gdy administrator tylko prowadzi, wyłącznie on zadaje pytania.',
+      'Pytający sam wybiera na głos, komu zadaje pytanie — nie może wybrać siebie. ' +
+        'Może skorzystać z propozycji lub zadać własne pytanie. Odpowiadaj tak, żeby nie zdradzić miejsca.',
+      'Po odpowiedzi pytający lub administrator wybiera „Następne pytanie”.',
+      'Przy każdym haśle losujemy od nowa ustaloną liczbę szpiegów spośród wszystkich uczestników. ' +
+        'Wszyscy mogą być szpiegami. Role i miejsce pozostają tajne; administrator może je świadomie podejrzeć.',
       'Trafne wskazanie szpiega: +2. Pudło: −1.',
       'Szpieg może w każdej chwili zgadywać miejsce. Trafi: +3 i koniec rundy. Nie ' +
         'trafi: −1 i odpada z rundy.',

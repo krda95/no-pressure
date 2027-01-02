@@ -391,3 +391,43 @@ def test_partial_generation_retry_keeps_progress(monkeypatch):
         assert g["state"] == "READY" and len(g["queue"]) == 3 and not g["refilling"]
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('yellow_size,red_size', [(2, 2), (3, 3), (3, 2), (2, 5), (10, 10)])
+def test_active_and_preview_pairs_always_have_distinct_people_through_full_game(yellow_size, red_size):
+    r = room(words=40, attempts=4)
+    r['players'] = [r['players'][0]] + [
+        dict(id=f'{team}{i}', nickname=f'{team}{i}', team=team, waiting=False, connected=True)
+        for team, size in [('yellow', yellow_size), ('red', red_size)] for i in range(size)
+    ]
+    r['game'] = revolver.new_game(r, r['game']['config'])
+    main.add_cards(r, [dict(id=str(i), word=f'haslo{i}') for i in range(40)])
+    act(r, 'Start')
+    step = 0
+    while r['game']['state'] == 'WORD_ACTIVE':
+        r = json.loads(json.dumps(r))
+        g = r['game']
+        w = e.snapshot(r, 'host')['game']['word']
+        assert w['clueGiver'] != w['guessers'][w['team']]
+        if w['upcoming']:
+            upcoming = w['upcoming']
+            assert upcoming['clueGiver'] != w['guessers'][upcoming['team']]
+        current_word = w['id']
+        # Cover team switches, exhausted attempts, correct guesses and skipped words.
+        action = 'Correct' if step % 17 == 0 else 'Skip' if step % 19 == 0 else 'Wrong'
+        act(r, action)
+        if action == 'Wrong' and g['state'] == 'WORD_ACTIVE' and g['word']['id'] == current_word:
+            assert w['upcoming'] == dict(team=g['word']['team'], clueGiver=g['word']['clueGiver'])
+        step += 1
+
+
+def test_invalid_stored_self_pair_is_never_sent_to_players():
+    r = room()
+    act(r, 'Start')
+    w = r['game']['word']
+    w['clueGiver'] = w['guessers'][w['team']]
+    with pytest.raises(e.RuleError, match='różnymi'):
+        e.snapshot(r, 'host')
+    r['game']['queues'][w['team']] = [w['clueGiver']]
+    with pytest.raises(e.RuleError, match='Brak podpowiadającego'):
+        revolver.next_clue(r['game'], w['team'])

@@ -23,8 +23,7 @@ export function config(game_type: GameId = 'taboo'): Config {
     allowed_letter: 'P',
     word_count: 20,
     max_attempts: 5,
-    yellow_spies: 1,
-    red_spies: 1,
+    spy_count: 1,
     admin_playing: false,
   };
 }
@@ -86,6 +85,8 @@ export function room(gameType: GameId | null = null, state = 'READY', me = 'host
         .filter((player) => player.team !== 'neutral')
         .map((player) => ({ ...player, eliminated: false })),
       questions: ['Czy bywasz tutaj często?'],
+      questioner: 'y1',
+      questionId: 'question-1',
     });
   if (game && gameType === 'revolver')
     Object.assign(game, {

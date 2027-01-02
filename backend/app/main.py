@@ -69,8 +69,7 @@ class TenSecondsConfig(Config):
 class SpyConfig(BaseModel):
     game_type: Literal["spy"]
     rounds: int = Field(ge=1, le=int(os.getenv("MAX_ROUNDS", "20")))
-    yellow_spies: int = Field(default=1, ge=0, le=19, strict=True)
-    red_spies: int = Field(default=1, ge=0, le=19, strict=True)
+    spy_count: int = Field(default=1, ge=1, le=20, strict=True)
     admin_playing: bool = True
     language: Literal["pl", "en"] = "pl"
 

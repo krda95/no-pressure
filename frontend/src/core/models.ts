@@ -49,8 +49,7 @@ export interface Config {
   game_type?: GameId;
   word_count?: number;
   max_attempts?: number;
-  yellow_spies?: number;
-  red_spies?: number;
+  spy_count?: number;
   admin_playing?: boolean;
   allowed_letter?: string;
   rounds: number;
@@ -110,6 +109,9 @@ export interface Game {
   privateCard?: { role: 'spy' | 'regular'; location?: string };
   participants?: SpyPlayer[];
   questions?: string[];
+  questioner?: string | null;
+  questionId?: string;
+  revealedRound?: SpyRound;
   lastScore?: { team: Team; delta: number } | null;
   roundSummary?: SpyRound;
   id: string;

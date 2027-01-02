@@ -38,15 +38,20 @@ def guesser(queue, index):
 def clue_cursor(game, team):
     queue = game["queues"][team]
     cursor = game["clue_cursors"][team]
-    while queue[cursor % len(queue)] == game["word"]["guessers"][team]:
-        cursor += 1
-    return cursor
+    # Bound the search and select only an eligible partner, also for stored games.
+    for offset in range(len(queue)):
+        candidate = cursor + offset
+        if queue[candidate % len(queue)] != game["word"]["guessers"][team]:
+            return candidate
+    raise e.RuleError("Brak podpowiadającego innego niż zgadujący")
 
 
 def next_clue(game, team):
     queue = game["queues"][team]
     cursor = clue_cursor(game, team)
-    game["word"]["clueGiver"] = queue[cursor % len(queue)]
+    clue_giver = queue[cursor % len(queue)]
+    validate_pair(game, team, clue_giver)
+    game["word"]["clueGiver"] = clue_giver
     game["clue_cursors"][team] = cursor + 1
     game["word"].update(exchange=[], ai_request=None, ai_error=None)
 
@@ -206,6 +211,12 @@ def summary(game):
                 completedWords=game["index"], endedEarly=game.get("ended_early", False))
 
 
+def validate_pair(game, team, clue_giver):
+    e.require(clue_giver in game["queues"][team]
+              and clue_giver != game["word"]["guessers"][team],
+              "Podpowiadający i zgadujący muszą być różnymi graczami")
+
+
 def snapshot(game, pid, admin):
     data = {k: game[k] for k in ("id", "config", "state", "error", "refilling", "index", "revision")}
     data.update(scores=dict(game["scores"]), turn=None, next=None, plan=[], cardsRemaining=len(game["queue"]))
@@ -213,6 +224,7 @@ def snapshot(game, pid, admin):
         data["bot"] = dict(game["bot"])
     word = game["word"]
     if word:
+        validate_pair(game, word["team"], word["clueGiver"])
         participant = any(pid in q for q in game["queues"].values())
         guesser = pid in word["guessers"].values()
         data["role"] = "guesser" if guesser else "clue" if participant else "spectator"

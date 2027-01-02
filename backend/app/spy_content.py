@@ -30,7 +30,7 @@ def unique_text(values):
 
 # The model always lists the same obvious places first, so draw from a larger pool.
 LOCATION_POOL = 40
-QUESTIONS = 20
+QUESTIONS = 10
 
 
 async def fill(provider, config, existing, target, requested, schema, filename, field, retries, excluded=()):
@@ -60,7 +60,7 @@ async def generate_content(provider, config, locations, questions, retries, used
     complete = await asyncio.gather(
         fill(provider, config, locations, rounds, max(LOCATION_POOL, rounds * 2),
              Locations, "spy_locations.txt", "locations", retries, used),
-        fill(provider, config, questions, QUESTIONS, QUESTIONS,
+        fill(provider, config, questions, QUESTIONS * rounds, QUESTIONS * rounds,
              Questions, "spy_questions.txt", "questions", retries))
     if not all(complete):
         return locations, questions, "Nie udało się przygotować pełnego zestawu lokalizacji i pytań. Zapisano postęp — wybierz Ponów."

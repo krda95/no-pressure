@@ -85,3 +85,86 @@ test('revolver actions block double scoring and unlock on the next word', async 
   connection.push(snapshot);
   await expect(page.locator('.revolver-card')).not.toHaveClass(/leave-correct/);
 });
+
+for (const me of ['host', 'y1', 'r1']) {
+  test(`spy question controls follow the current questioner for ${me}`, async ({ page }) => {
+    const snapshot = room('spy', 'ROUND_ACTIVE', me);
+    snapshot.game!.config.admin_playing = true;
+    if (me === 'r1') delete snapshot.game!.questions;
+    const connection = await openRoom(page, snapshot);
+    const next = page.getByRole('button', { name: 'Następne pytanie', exact: true });
+    await expect(page.getByRole('status')).toContainText('Pyta: Ania');
+    if (me === 'r1') {
+      await expect(next).toHaveCount(0);
+      await expect(page.getByText('Proponowane pytania', { exact: false })).toHaveCount(0);
+    } else {
+      await next.click();
+      expect(connection.messages.at(-1)).toEqual({
+        action: 'spyQuestion',
+        gameId: 'game-1',
+        roundId: 'round-1',
+        questionId: 'question-1',
+      });
+    }
+    snapshot.game!.questioner = 'r1';
+    snapshot.game!.questionId = 'question-2';
+    snapshot.game!.questions = me === 'y1' ? undefined : ['Wymień trzy cechy tego miejsca.'];
+    connection.push(snapshot);
+    if (me === 'y1') await expect(next).toHaveCount(0);
+    else {
+      await next.click();
+      expect(connection.messages.at(-1)).toMatchObject({
+        action: 'spyQuestion',
+        questionId: 'question-2',
+      });
+    }
+  });
+}
+
+test('spy only the organiser asks and admin reveal is explicit and can be hidden', async ({
+  page,
+}) => {
+  const snapshot = room('spy', 'ROUND_ACTIVE');
+  snapshot.game!.questioner = null;
+  snapshot.game!.participation = 'spectator';
+  delete snapshot.game!.privateCard;
+  const connection = await openRoom(page, snapshot);
+  await expect(page.getByRole('status')).toContainText('Pytania zadaje prowadzący: Prowadzący');
+  await expect(
+    page.getByRole('heading', { name: 'Runda 1 · Biblioteka', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Podejrzyj role i miejsce', exact: true }).click();
+  expect(connection.messages.at(-1)).toMatchObject({ action: 'spyReveal', revealed: true });
+  snapshot.game!.revealedRound = {
+    id: 'round-1',
+    round: 1,
+    location: 'Biblioteka',
+    scores: { yellow: 0, red: 0 },
+    players: snapshot.game!.participants!.map((p) => ({
+      ...p,
+      role: p.id === 'r1' ? 'spy' : 'regular',
+    })),
+  };
+  connection.push(snapshot);
+  await expect(
+    page.getByRole('heading', { name: 'Runda 1 · Biblioteka', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Ukryj role i miejsce', exact: true }).click();
+  expect(connection.messages.at(-1)).toMatchObject({ action: 'spyReveal', revealed: false });
+  delete snapshot.game!.revealedRound;
+  connection.push(snapshot);
+  await expect(
+    page.getByRole('heading', { name: 'Runda 1 · Biblioteka', exact: true }),
+  ).toHaveCount(0);
+});
+
+test('revolver shows distinct partners in the active and upcoming pair', async ({ page }) => {
+  const snapshot = room('revolver', 'WORD_ACTIVE');
+  snapshot.game!.word!.upcoming = { team: 'red', clueGiver: 'r2' };
+  await openRoom(page, snapshot);
+  await expect(page.locator('.revolver-turn .turn-in > p').first().locator('b')).toHaveText([
+    'Bartek',
+    'Ania',
+  ]);
+  await expect(page.locator('.revolver-next')).toContainText(/Jan.*Ola/);
+});

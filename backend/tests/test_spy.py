@@ -19,7 +19,7 @@ def room(playing=True, rounds=2):
     command(result, "host", {"action": "setup", "config": dict(game_type="spy", rounds=rounds,
                                                                admin_playing=playing)})
     result["game"].update(locations=[f"Lokalizacja {i}" for i in range(rounds)],
-                          questions=[f"Pytanie {i}?" for i in range(20)], refilling=False, state="READY")
+                          questions=[f"Pytanie {i}?" for i in range(10 * rounds)], refilling=False, state="READY")
     return result
 
 
@@ -29,8 +29,8 @@ def act(r, action, actor="host", **fields):
                            roundId=g["round"]["id"] if g["round"] else None, **fields))
 
 
-@pytest.mark.parametrize("field,value", [("yellow_spies", -1), ("red_spies", 1.5),
-                                          ("yellow_spies", True), ("rounds", 0), ("rounds", 21)])
+@pytest.mark.parametrize("field,value", [("spy_count", -1), ("spy_count", 1.5),
+                                          ("spy_count", True), ("spy_count", 0), ("spy_count", 21), ("rounds", 0), ("rounds", 21)])
 def test_invalid_spy_config_schema(field, value):
     with pytest.raises(ValidationError):
         SpyConfig.model_validate(dict(game_type="spy", rounds=2) | {field: value})
@@ -39,11 +39,10 @@ def test_invalid_spy_config_schema(field, value):
 def test_spy_counts_and_participant_limits():
     r = room()
     config = r["game"]["config"]
-    for changes in ({"yellow_spies": 3}, {"red_spies": 2}, {"yellow_spies": 0, "red_spies": 0}):
+    for count in (0, 6):
         with pytest.raises(e.RuleError):
-            spy.new_game(r, config | changes)
-    # Zero in one team is allowed, but both teams still need regular players.
-    assert spy.new_game(r, config | {"yellow_spies": 0})
+            spy.new_game(r, config | {"spy_count": count})
+    assert spy.new_game(r, config | {"spy_count": 5})
     for p in r["players"][2:]:
         p["waiting"] = True
     with pytest.raises(e.RuleError, match="4"):
@@ -60,16 +59,13 @@ def test_nonplaying_host_waiting_and_neutral_are_excluded():
         spy.new_game(r, g["config"] | {"admin_playing": True})
 
 
-def test_roles_are_drawn_per_team_and_playing_host_can_be_spy(monkeypatch):
+def test_roles_are_drawn_globally_and_playing_host_can_be_spy(monkeypatch):
     monkeypatch.setattr(spy.random, "sample", lambda candidates, count: candidates[:count])
     r = room()
     act(r, "spyNext")
     g = r["game"]
     assert g["round"]["roles"]["host"] == "spy"
-    for team in e.TEAMS:
-        roles = [g["round"]["roles"][p["id"]] for p in g["participants"] if p["team"] == team]
-        assert roles.count("spy") == 1
-        assert roles.count("regular") >= 1
+    assert list(g["round"]["roles"].values()).count("spy") == 1
 
 
 def test_private_snapshots_and_no_admin_bypass(monkeypatch):
@@ -82,7 +78,7 @@ def test_private_snapshots_and_no_admin_bypass(monkeypatch):
         assert card == ({"role": "spy"} if role == "spy" else {"role": "regular", "location": "Lokalizacja 0"})
         encoded = json.dumps(data)
         assert "Lokalizacja" not in encoded and '"role"' not in encoded and '"roles"' not in encoded
-        assert ("questions" in data) == (pid == "host")
+        assert ("questions" in data) == (pid == "host" or pid == r["game"]["questioner"])
     before = copy.deepcopy(e.snapshot(r, "host")["game"])
     for action in ("preview", "reveal", "start", "pause", "end", "reorder", "finishGame"):
         with pytest.raises(e.RuleError):
@@ -176,7 +172,7 @@ def test_round_summaries_next_round_resets_status_and_game_totals_persist(monkey
     assert all("role" in p for p in data["roundSummary"]["players"])
     assert data["scores"] == {"yellow": 3, "red": 0}
     act(r, "spyNext")
-    assert len(draws) == 4  # A fresh draw for each team in each round.
+    assert len(draws) == 2  # A fresh global draw each round.
     assert g["round"]["id"] != first_id
     assert not g["round"]["eliminated"]
     assert g["round"]["location"] == "Lokalizacja 1"
@@ -212,7 +208,7 @@ def test_reconnect_snapshot_keeps_roles_scores_and_elimination():
     assert e.snapshot(r, "y1")["game"]["participation"] == "eliminated"
 
 
-def test_generation_unique_multiword_locations_and_independent_twenty_questions():
+def test_generation_unique_multiword_locations_and_ten_questions_per_round():
     class Provider:
         calls = []
 
@@ -243,7 +239,7 @@ def test_generation_failure_preserves_locations_and_questions_without_extra_gene
                 return Locations(locations=["Szpital"])
             if self.failed:
                 return Questions(questions=["Czy bywa tu tłoczno?"] * 20)
-            return Questions(questions=[f"Pytanie {i}?" for i in range(20)])
+            return Questions(questions=[f"Pytanie {i}?" for i in range(json.loads(data)["count"])])
 
     provider = Provider()
     config = dict(rounds=1, language="pl")
@@ -251,7 +247,7 @@ def test_generation_failure_preserves_locations_and_questions_without_extra_gene
     assert locations == ["Szpital"] and len(questions) == 1 and error
     provider.failed = False
     locations, questions, error = asyncio.run(generate_content(provider, config, locations, questions, 1))
-    assert not error and len(questions) == 20 and provider.location_calls == 1
+    assert not error and len(questions) == 10 and provider.location_calls == 1
 
 
 def test_locations_come_from_a_larger_pool_and_skip_those_used_in_the_room():
@@ -264,7 +260,7 @@ def test_locations_come_from_a_larger_pool_and_skip_those_used_in_the_room():
                 requests.append(data)
                 return Locations(locations=["lotnisko", "SZPITAL"] + [f"miejsce {chr(97 + i)}" for i in range(38)])
             assert "excluded" in data and "lotnisko" not in str(data).lower()
-            return Questions(questions=[f"Pytanie {i}?" for i in range(20)])
+            return Questions(questions=[f"Pytanie {i}?" for i in range(data["count"])])
 
     config = dict(rounds=5, language="pl")
     draws = [asyncio.run(generate_content(Provider(), config, [], [], 1, ["Lotnisko", "Szpital"]))[0] for _ in range(5)]
@@ -355,3 +351,145 @@ def test_admin_can_finish_early_and_keep_points(state, played):
         act(r, "spyFinish")
     command(r, "host", {"action": "lobby"})
     assert e.total_scores(r)["red"] == 2 * played
+
+
+def test_all_six_players_can_be_spies_and_one_team_can_have_only_spies():
+    r = room()
+    r['players'].append(dict(id='r3', nickname='r3', team='red', waiting=False, connected=True))
+    config = r['game']['config'] | {'spy_count': 6}
+    r['game'] = spy.new_game(r, config)
+    r['game'].update(state='READY', locations=['Las', 'Port'], questions=[f'Pytanie {i}' for i in range(20)])
+    act(r, 'spyNext')
+    assert set(r['game']['round']['roles'].values()) == {'spy'}
+    for p in r['players']:
+        data = e.snapshot(r, p['id'])['game']
+        assert data['privateCard'] == {'role': 'spy'}
+        assert 'Las' not in json.dumps(data)
+
+
+def test_question_rotation_alternates_teams_exhausts_rosters_and_survives_rounds(monkeypatch):
+    monkeypatch.setattr(spy.random, 'shuffle', lambda queue: None)
+    r = room()  # Three yellow, two red.
+    act(r, 'spyNext')
+    seen = []
+    for i in range(12):
+        g = r['game']
+        pid = g['questioner']
+        seen.append(pid)
+        if i == 2:
+            act(r, 'spyEnd')
+            act(r, 'spyNext')
+            r = json.loads(json.dumps(r))
+        else:
+            act(r, 'spyQuestion', actor=pid if i % 2 else 'host', questionId=g['question_id'])
+    assert seen == ['host', 'r1', 'y1', 'r2', 'y2', 'r1', 'host', 'r2', 'y1', 'r1', 'y2', 'r2']
+
+
+def test_question_permissions_stale_clicks_and_nonplaying_host(monkeypatch):
+    monkeypatch.setattr(spy.random, 'shuffle', lambda queue: None)
+    r = room()
+    act(r, 'spyNext')
+    g = r['game']
+    question_id = g['question_id']
+    with pytest.raises(e.RuleError):
+        act(r, 'spyQuestion', actor='y1', questionId=question_id)
+    act(r, 'spyQuestion', questionId=question_id)
+    with pytest.raises(e.RuleError, match='Stale question'):
+        act(r, 'spyQuestion', actor='r1', questionId=question_id)
+    assert g['questioner'] == 'r1'
+    act(r, 'spyQuestion', actor='r1', questionId=g['question_id'])
+    assert g['questioner'] == 'y1'
+    r = room(False)
+    act(r, 'spyNext')
+    assert r['game']['questioner'] is None
+    for pid in ('y1', 'r1'):
+        assert 'questions' not in e.snapshot(r, pid)['game']
+        with pytest.raises(e.RuleError):
+            act(r, 'spyQuestion', actor=pid, questionId=r['game']['question_id'])
+    act(r, 'spyQuestion', questionId=r['game']['question_id'])
+    assert len(e.snapshot(r, 'host')['game']['questions']) == 10
+
+
+def test_elimination_skips_questioners_and_empty_teams_and_restores_next_round(monkeypatch):
+    monkeypatch.setattr(spy.random, 'shuffle', lambda queue: None)
+    r = room()
+    act(r, 'spyNext')
+    act(r, 'spyPlayer', player='host', eliminated=True)
+    assert r['game']['questioner'] == 'r1'
+    act(r, 'spyPlayer', player='r1', eliminated=True)
+    assert r['game']['questioner'] == 'y1'
+    act(r, 'spyPlayer', player='r2', eliminated=True)
+    act(r, 'spyQuestion', actor='y1', questionId=r['game']['question_id'])
+    assert r['game']['questioner'] == 'y2'
+    act(r, 'spyPlayer', player='y1', eliminated=True)
+    act(r, 'spyPlayer', player='y2', eliminated=True)
+    assert r['game']['questioner'] is None
+    act(r, 'spyPlayer', player='y1', eliminated=False)
+    assert r['game']['questioner'] == 'y1'
+    act(r, 'spyEnd')
+    act(r, 'spyNext')
+    assert not r['game']['round']['eliminated']
+    assert r['game']['questioner'] == 'r2'
+
+
+def test_ten_questions_change_per_round_and_reconnect_keeps_the_set():
+    r = room()
+    act(r, 'spyNext')
+    first = e.snapshot(r, 'host')['game']['questions']
+    assert len(first) == 10
+    r = json.loads(json.dumps(r))
+    assert e.snapshot(r, 'host')['game']['questions'] == first
+    act(r, 'spyEnd')
+    act(r, 'spyNext')
+    second = e.snapshot(r, 'host')['game']['questions']
+    assert len(second) == 10 and not set(first) & set(second)
+
+
+def test_admin_reveal_is_explicit_private_resettable_and_not_inherited():
+    r = room()
+    act(r, 'spyNext')
+    assert 'revealedRound' not in e.snapshot(r, 'host')['game']
+    with pytest.raises(e.RuleError, match='Administrator'):
+        act(r, 'spyReveal', actor='y1', revealed=True)
+    act(r, 'spyReveal', revealed=True)
+    revealed = e.snapshot(r, 'host')['game']['revealedRound']
+    assert revealed['location'] == 'Lokalizacja 0'
+    assert all(p['role'] in ('spy', 'regular') for p in revealed['players'])
+    assert 'revealedRound' not in e.snapshot(r, 'y1')['game']
+    act(r, 'spyReveal', revealed=False)
+    assert 'revealedRound' not in e.snapshot(r, 'host')['game']
+    act(r, 'spyReveal', revealed=True)
+    command(r, 'host', dict(action='transfer', player='y1'))
+    assert 'revealedRound' not in e.snapshot(r, 'y1')['game']
+    assert 'revealedRound' not in e.snapshot(r, 'host')['game']
+    act(r, 'spyReveal', actor='y1', revealed=True)
+    act(r, 'spyEnd', actor='y1')
+    act(r, 'spyNext', actor='y1')
+    assert 'revealedRound' not in e.snapshot(r, 'y1')['game']
+
+
+@pytest.mark.parametrize('rounds', [1, 3, 20])
+def test_generation_prepares_exactly_ten_unique_questions_per_round(rounds):
+    class Provider:
+        async def structured(self, instructions, data, schema):
+            request = json.loads(data)
+            if schema is Locations:
+                return Locations(locations=[f'Miejsce {i}' for i in range(request['count'])])
+            assert 'Miejsce' not in data
+            assert 'trzy' in instructions and 'dźwięki' in instructions
+            return Questions(questions=[f'Pytanie {i}?' for i in range(request['count'])])
+
+    _, questions, error = asyncio.run(generate_content(Provider(), dict(rounds=rounds, language='pl'), [], [], 1))
+    assert error is None
+    assert len(questions) == 10 * rounds
+    assert len(set(questions)) == len(questions)
+
+
+def test_spies_can_all_be_in_one_team(monkeypatch):
+    monkeypatch.setattr(spy.random, 'sample', lambda candidates, count: candidates[:count])
+    r = room()
+    r['game']['config']['spy_count'] = 3
+    act(r, 'spyNext')
+    roles = r['game']['round']['roles']
+    assert all(roles[pid] == 'spy' for pid in ('host', 'y1', 'y2'))
+    assert all(roles[pid] == 'regular' for pid in ('r1', 'r2'))
