@@ -242,10 +242,34 @@ def finish_game(game, game_id, next_turn_id):
     game.update(state="GAME_FINISHED", ended_early=True, refilling=False, error=None, preview=False)
 
 
-def skip_unavailable(room, game):
+def substitute(room, game):
+    """Give the next turn to a teammate; return False when nobody is left to take it.
+
+    The skipped player takes over the teammate's later turn, so nobody loses one.
+    """
+    planned = game["plan"][game["index"]]
+    planned.setdefault("skipped", []).append(planned["player"])
+    later = [slot for slot in game["plan"][game["index"] + 1:] if slot["team"] == planned["team"]]
+    order = [slot["player"] for slot in later]
+    available = [p for p in room["players"] if p["team"] == planned["team"] and not p["waiting"]
+                 and not p.get("left") and p["id"] not in planned["skipped"]]
+    if not available:
+        return False
+    # Prefer somebody reachable, then whoever plays soonest. A locked phone also looks disconnected.
+    chosen = min(available, key=lambda p: (not p["connected"],
+                                           order.index(p["id"]) if p["id"] in order else len(order)))
+    if chosen["id"] in order:
+        later[order.index(chosen["id"])].update(player=planned["player"], playerName=planned["playerName"])
+    planned.update(player=chosen["id"], playerName=chosen["nickname"])
+    return True
+
+
+def skip_player(room, game, pid):
     require(game["state"] in ("READY", "BETWEEN_TURNS", "TURN_PAUSED"), "Cannot skip now")
     planned = game["plan"][game["index"]]
-    require(not player(room, planned["player"])["connected"], "Player is connected")
+    require(planned["player"] == pid, "Stale player")
+    if game["state"] != "TURN_PAUSED" and substitute(room, game):
+        return
     if game["state"] == "TURN_PAUSED":
         end_turn(game)
         for a in game["turn"]["attempts"]:

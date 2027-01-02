@@ -431,3 +431,24 @@ def test_invalid_stored_self_pair_is_never_sent_to_players():
     r['game']['queues'][w['team']] = [w['clueGiver']]
     with pytest.raises(e.RuleError, match='Brak podpowiadającego'):
         revolver.next_clue(r['game'], w['team'])
+
+
+def test_absent_clue_giver_is_replaced_by_a_teammate_without_losing_an_attempt():
+    r = room(True)  # Three yellow, two red.
+    act(r, 'Start')
+    g = r['game']
+    w = g['word']
+    before = copy.deepcopy(w)
+    team = w['team']
+    assert team == 'yellow' and e.snapshot(r, 'host')['game']['word']['canSkipPlayer']
+    with pytest.raises(e.RuleError, match='Administrator'):
+        act(r, 'SkipPlayer', actor='y1')
+    act(r, 'SkipPlayer')
+    assert w['clueGiver'] not in (before['clueGiver'], w['guessers'][team])
+    assert w['clueGiver'] in g['queues'][team]
+    for key in ('id', 'team', 'card', 'guessers', 'attempts'):
+        assert w[key] == before[key]
+    act(r, 'Wrong')
+    assert w['team'] == 'red' and not e.snapshot(r, 'host')['game']['word']['canSkipPlayer']
+    with pytest.raises(e.RuleError, match='zastąpić'):
+        act(r, 'SkipPlayer')

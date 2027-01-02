@@ -3,11 +3,13 @@ import { display } from '../../core/display';
 import { Game, Team } from '../../core/models';
 import { RoomConnection } from '../../core/room-connection';
 import { RoomState } from '../../core/room-state';
+import { RoomUi } from '../room/room-ui';
 
 @Injectable({ providedIn: 'root' })
 export class RevolverGame {
   private readonly state = inject(RoomState);
   private readonly connection = inject(RoomConnection);
+  private readonly ui = inject(RoomUi);
 
   draft = '';
 
@@ -135,6 +137,13 @@ export class RevolverGame {
     if (outcome === 'correct' || action === 'revolverWrong')
       navigator.vibrate?.(outcome === 'correct' ? 12 : 8);
     this.connection.send(action, { ...fields, gameId: game.id, revision: game.revision });
+  }
+
+  skipPlayer() {
+    const word = this.state.game()?.word;
+    if (!word?.canSkipPlayer) return;
+    const consequence = 'Podpowie ktoś inny z tej samej drużyny. Hasło i próby się nie zmienią.';
+    if (this.ui.confirmSkip(word.clueGiver, consequence)) this.act('revolverSkipPlayer');
   }
 
   clearPending() {

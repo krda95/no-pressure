@@ -7,7 +7,7 @@
       <p role="status">
         Telefon tej osoby jest rozłączony. Niech odblokuje ekran i otworzy grę
         @if (state.admin()) {
-          , albo pomiń tę turę
+          , albo pomiń gracza, a zagra ktoś inny z drużyny
         }
         .
       </p>
@@ -46,14 +46,7 @@
           (held)="timed.startTurn($event)"
         />
         @if (state.admin()) {
-          <button
-            class="secondary"
-            title="Pomiń niedostępnego gracza"
-            aria-label="Pomiń gracza, jeśli jest niedostępny"
-            (click)="connection.send('skipPlayer')"
-          >
-            Pomiń gracza
-          </button>
+          <button class="secondary" (click)="timed.skipPlayer()">Pomiń gracza</button>
         }
       </div>
     } @else {

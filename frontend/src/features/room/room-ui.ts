@@ -140,6 +140,15 @@ export class RoomUi {
       this.connection.send('remove', { player: player.id });
   }
 
+  // Skipping somebody who is offline is routine; skipping a reachable player may be a slip.
+  confirmSkip(playerId: string, consequence: string) {
+    const player = this.state.room()?.players.find((p) => p.id === playerId);
+    return (
+      !player?.connected ||
+      confirm(`Pominąć gracza ${player.nickname}?\n\nTa osoba jest online. ${consequence}`)
+    );
+  }
+
   transfer(player: Player) {
     if (confirm('Przekazać rolę administratora: ' + player.nickname + '?'))
       this.connection.send('transfer', { player: player.id });

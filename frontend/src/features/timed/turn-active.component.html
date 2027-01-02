@@ -186,7 +186,7 @@
       }
       <button class="secondary" (click)="connection.send('end')">Zakończ turę</button>
       @if (g.state === 'TURN_PAUSED') {
-        <button class="secondary" (click)="connection.send('skipPlayer')">Pomiń gracza</button>
+        <button class="secondary" (click)="timed.skipPlayer()">Pomiń gracza</button>
       }
     </div>
   }

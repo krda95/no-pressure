@@ -133,6 +133,7 @@ Akcja	Zachowanie
 Odgadnięto	Przyznanie punktu aktywnej drużynie i przejście do kolejnego hasła
 Błędna odpowiedź	Wykorzystanie jednej próby i przekazanie kolejki. Zgadujący i hasło się nie zmieniają
 Pomiń hasło	Przejście do kolejnego hasła bez punktów. Wymaga przytrzymania przez 1 sekundę
+Pomiń gracza	Podpowiada kolejna osoba z tej samej drużyny, bez utraty próby. Niedostępne po zapisaniu podpowiedzi, przy podpowiedzi AI i w drużynie dwuosobowej. Pominięcie osoby online wymaga potwierdzenia. Nieobecnego zgadującego nie można zastąpić, bo reszta drużyny zna hasło: służy do tego „Pomiń hasło”
 Pokaż hasło	Opcjonalne ujawnienie aktualnego hasła administratorowi, który tylko prowadzi
 +1 / −1 punkt	Ręczna korekta punktacji wybranej drużyny w sekcji „Korekta punktów”, dostępna podczas gry
 Zakończ grę	Przejście do podsumowania po potwierdzeniu. Dostępne w ustawieniach pokoju

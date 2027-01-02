@@ -38,7 +38,7 @@ A future SQL store (e.g. Supabase/PostgreSQL) can archive completed rooms; this 
 - Administrator can move participants between teams before a game, remove participants, change the room password, transfer the administrator role to one connected participant and end the room.
 - During a game, new participants can join as waiting spectators and participate in the next game; team changes are disabled until the lobby. Players may leave; disconnected players keep their identity and queue position while the room exists.
 - Browser refresh and temporary connection loss restore the same participant and current, authorized state. Reconnecting does not create another player. Admin authority must be verified server-side.
-- If an active player or administrator disconnects during a running turn, pause it. Admin can resume when appropriate, or skip an unavailable player. Do not automatically elect another administrator.
+- If an active player or administrator disconnects during a running turn, pause it. Admin can resume when appropriate, or skip the player. Skipping before a turn starts gives it to a teammate (connected ones first, then the soonest in the plan), and the skipped player takes over that teammate's later turn. Skipping somebody who is online needs confirmation. Do not automatically elect another administrator.
 - Inactivity expiry defaults to 60 minutes, configurable on backend. Meaningful user/game commands refresh activity; background heartbeats and passive viewers do not keep an abandoned room alive forever. Expiry or explicit room closure ends access and deletes the Redis room state. There is no post-expiry history or recovery in MVP.
 
 ## 4. Game configuration and game lifecycle
@@ -199,4 +199,4 @@ Persistent history, user accounts, rankings, analytics, additional mini-games, p
 
 ## 12. Implementation defaults to review only if needed
 
-The specification uses a randomly selected starting team, a 30/15 batch policy, and 60-minute inactivity expiry as adjustable defaults. A nickname is a display label; use distinct participant IDs. For simplicity, a skipped unavailable player's turn is recorded at zero, preserving the planned equal number of team turns. Correct guesses in All players mode require explicit team selection. No overall tie-breaker in MVP: equal totals are a draw.
+The specification uses a randomly selected starting team, a 30/15 batch policy, and 60-minute inactivity expiry as adjustable defaults. A nickname is a display label; use distinct participant IDs. A skipped turn is recorded at zero only when it was already running or no teammate can take it, preserving the planned equal number of team turns. Correct guesses in All players mode require explicit team selection. No overall tie-breaker in MVP: equal totals are a draw.

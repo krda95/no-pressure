@@ -201,3 +201,19 @@ test('spy playing administrator must confirm before peeking at the secrets', asy
   await reveal.click();
   expect(connection.messages.at(-1)).toMatchObject({ action: 'spyReveal', revealed: true });
 });
+
+test('revolver skips an online clue giver after confirmation when a substitute exists', async ({
+  page,
+}) => {
+  const snapshot = room('revolver', 'WORD_ACTIVE');
+  const connection = await openRoom(page, snapshot);
+  const skip = page.getByRole('button', { name: 'Pomiń gracza: Bartek', exact: true });
+  await expect(skip).toHaveCount(0);
+  snapshot.game!.word!.canSkipPlayer = true;
+  connection.push(snapshot);
+  page.once('dialog', (dialog) => dialog.accept());
+  await skip.click();
+  expect(connection.messages).toEqual([
+    { action: 'revolverSkipPlayer', gameId: 'game-1', revision: 4 },
+  ]);
+});

@@ -185,7 +185,7 @@ Aplikacja pilnuje też drobiazgów:
 
 - **Start na przytrzymanie.** Tura nie ruszy od przypadkowego dotknięcia.
 - **Rozłączony telefon.** Gra z zegarem sama się zatrzymuje, gdy rozłączy się osoba mająca turę albo administrator.
-- **Nieobecny gracz.** Administrator może pominąć jego turę.
+- **Nieobecny gracz.** Administrator może go pominąć, a zagra ktoś inny z tej samej drużyny. Jeśli ta osoba jest online, aplikacja poprosi o potwierdzenie.
 - **Kolejność tur.** W grach z zegarem można ją zmienić w trakcie gry.
 - **Bez powtórek.** Wykorzystane hasła nie wracają w tym samym pokoju.
 

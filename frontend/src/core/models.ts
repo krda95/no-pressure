@@ -78,6 +78,7 @@ export interface RevolverWord {
   team: Team;
   guessers: Record<Team, string>;
   clueGiver: string;
+  canSkipPlayer?: boolean;
   upcoming?: { team: Team; clueGiver: string } | null;
   remaining: Record<Team, number>;
   card?: Card;

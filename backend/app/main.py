@@ -482,7 +482,7 @@ def command(room, pid, msg):
         elif action == "end":
             e.end_turn(g)
         elif action == "skipPlayer":
-            e.skip_unavailable(room, g)
+            e.skip_player(room, g, msg.get("player"))
         elif action == "correct":
             e.require(g["turn"] and g["turn"]["id"] == msg.get("turnId"), "Stale turn")
             e.correct(g, pid, msg.get("cardId"), msg.get("points"), msg.get("team"))

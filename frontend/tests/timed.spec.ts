@@ -116,3 +116,29 @@ test('server errors unlock an unconfirmed card and show the stale action message
   await expect(page.getByRole('alert')).toContainText('Gra poszła już dalej.');
   await expect(page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true })).toBeEnabled();
 });
+
+test('skipping asks for confirmation only when the player is online', async ({ page }) => {
+  const snapshot = room('taboo', 'READY');
+  const connection = await openRoom(page, snapshot);
+  const skip = page.getByRole('button', { name: 'Pomiń gracza', exact: true });
+  let question = '';
+  page.once('dialog', (dialog) => {
+    question = dialog.message();
+    return dialog.dismiss();
+  });
+  await skip.click();
+  expect(question).toContain('Pominąć gracza Ania?');
+  expect(question).toContain('z tej samej drużyny');
+  expect(connection.messages).toEqual([]);
+  page.once('dialog', (dialog) => dialog.accept());
+  await skip.click();
+  expect(connection.messages).toEqual([{ action: 'skipPlayer', player: 'y1' }]);
+  snapshot.players.find((p) => p.id === 'y1')!.connected = false;
+  connection.push(snapshot);
+  await expect(page.getByRole('status')).toContainText('rozłączony');
+  page.once('dialog', () => {
+    throw new Error('An offline player must be skipped without a question');
+  });
+  await skip.click();
+  expect(connection.messages).toHaveLength(2);
+});

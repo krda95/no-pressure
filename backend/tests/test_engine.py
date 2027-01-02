@@ -101,7 +101,7 @@ def test_skip_disconnected_player_records_zero():
     e.pause(g, 102)
     players = [member("a", "yellow"), member("b", "red")]
     next(p for p in players if p["id"] == t["player"])["connected"] = False
-    e.skip_unavailable({"players": players, "admin":"admin"}, g)
+    e.skip_player({"players": players, "admin":"admin"}, g, t["player"])
     e.confirm(g)
     assert e.scores(g["turns"]) == {"yellow":0,"red":0}
 
@@ -143,3 +143,44 @@ def test_three_correct_two_violations_sum_to_one_and_review_correction_updates_t
     assert e.total_scores(room)[turn["team"]] == 3
     e.confirm(g)
     assert e.total_scores(room)[turn["team"]] == 3
+
+
+def skip_game(*yellow, rounds=4):
+    players = [member(pid, "yellow") for pid in yellow] + [member("r1", "red")]
+    slots = [dict(id=f"{team}{i}", player=pid, playerName=pid, team=team, round=i + 1)
+             for i in range(rounds) for team, pid in (("yellow", yellow[i % len(yellow)]), ("red", "r1"))]
+    game = dict(config=dict(rounds=rounds, duration=60), state="BETWEEN_TURNS", plan=slots, index=0, turns=[], turn=None)
+    return dict(players=players, admin="r1"), game
+
+
+def yellow_order(game):
+    return [slot["player"] for slot in game["plan"] if slot["team"] == "yellow"]
+
+
+def test_skipping_an_online_player_swaps_turns_within_the_team():
+    r, g = skip_game("a", "b", "c", rounds=3)
+    e.skip_player(r, g, "a")
+    assert yellow_order(g) == ["b", "a", "c"] and g["state"] == "BETWEEN_TURNS"
+    with pytest.raises(e.RuleError, match="Stale"):
+        e.skip_player(r, g, "a")  # A repeated tap must not skip the substitute.
+    e.skip_player(r, g, "b")  # The first absent player must not come straight back.
+    assert yellow_order(g) == ["c", "a", "b"]
+    e.skip_player(r, g, "c")
+    assert g["state"] == "TURN_REVIEW" and g["turn"]["attempts"] == []
+
+
+def test_substitute_prefers_connected_and_ignores_people_who_left_or_wait():
+    r, g = skip_game("a", "b", "c", "d", "w")
+    r["players"][1]["connected"] = False
+    r["players"][2]["left"] = True
+    r["players"][4]["waiting"] = True
+    e.skip_player(r, g, "a")
+    assert yellow_order(g) == ["d", "b", "c", "a"]
+    e.skip_player(r, g, "d")
+    assert g["plan"][0]["player"] == "b"  # Offline, but still better than losing the turn.
+
+
+def test_last_turn_goes_to_a_teammate_without_a_later_slot():
+    r, g = skip_game("a", "b", rounds=1)
+    e.skip_player(r, g, "a")
+    assert yellow_order(g) == ["b"] and g["state"] == "BETWEEN_TURNS"

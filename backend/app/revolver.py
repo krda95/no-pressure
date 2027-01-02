@@ -56,6 +56,13 @@ def next_clue(game, team):
     game["word"].update(exchange=[], ai_request=None, ai_error=None)
 
 
+def can_skip_clue_giver(game):
+    """Only a human who has not given the clue yet, with another teammate besides the guesser."""
+    word = game["word"]
+    return (len(game["queues"][word["team"]]) > 2 and not word.get("exchange")
+            and word["clueGiver"] != (game.get("bot") or {}).get("id"))
+
+
 def team_after_wrong(game):
     """The team that plays if the current answer is wrong, or None when attempts run out."""
     word, limit = game["word"], game["config"]["max_attempts"]
@@ -148,6 +155,9 @@ def command(room, pid, msg):
             else:
                 word["team"] = following
                 next_clue(game, following)
+        elif action == "revolverSkipPlayer":
+            e.require(can_skip_clue_giver(game), "Nie ma kto zastąpić podpowiadającego")
+            next_clue(game, team)
         elif action == "revolverReveal":
             e.require(pid not in word["guessers"].values(), "Zgadujący nie może zobaczyć hasła")
             word["revealed_to"] = pid
@@ -230,6 +240,7 @@ def snapshot(game, pid, admin):
         data["role"] = "guesser" if guesser else "clue" if participant else "spectator"
         data["word"] = {k: word[k] for k in ("id", "team", "guessers", "clueGiver")}
         data["word"]["upcoming"] = upcoming(game)
+        data["word"]["canSkipPlayer"] = can_skip_clue_giver(game)
         data["word"]["remaining"] = {t: game["config"]["max_attempts"] - a for t, a in word["attempts"].items()}
         if game.get("bot"):
             kind, actor = expected_speaker(game)

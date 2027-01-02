@@ -125,6 +125,19 @@ export class TimedGame {
     });
   }
 
+  skipPlayer() {
+    const game = this.state.game();
+    if (!game || !this.state.admin() || !this.state.connected()) return;
+    const paused = game.state === 'TURN_PAUSED';
+    const player = paused ? game.turn?.player : game.next?.player;
+    if (!player) return;
+    const consequence = paused
+      ? 'Trwająca tura skończy się z wynikiem 0.'
+      : 'Zagra ktoś inny z tej samej drużyny, a ta osoba przejmie jego późniejszą turę. ' +
+        'Jeśli nie ma zastępstwa, tura przepadnie.';
+    if (this.ui.confirmSkip(player, consequence)) this.connection.send('skipPlayer', { player });
+  }
+
   preview() {
     if (
       this.state.game()?.preview ||
