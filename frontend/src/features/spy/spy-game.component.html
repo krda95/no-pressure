@@ -92,22 +92,18 @@
             </ol>
           </details>
         }
-        <button
-          class="secondary"
-          [disabled]="!state.connected() || (g.config.admin_playing && !g.questioner)"
-          (click)="spy.nextQuestion()"
-        >
-          Następne pytanie
-        </button>
+        @if (g.config.admin_playing) {
+          <button
+            class="secondary"
+            [disabled]="!state.connected() || !g.questioner || spy.questionLocked()"
+            (click)="spy.nextQuestion()"
+          >
+            Następny pytający
+          </button>
+        }
       }
       @if (state.admin()) {
         <div class="spy-admin" role="group" aria-label="Panel administratora">
-          <button class="secondary" [disabled]="!state.connected()" (click)="spy.reveal()">
-            {{ g.revealedRound ? 'Ukryj role i miejsce' : 'Podejrzyj role i miejsce' }}
-          </button>
-          @if (g.revealedRound; as round) {
-            <app-spy-round-summary [summary]="round" />
-          }
           <h3>Punktacja</h3>
           <p class="small">Wskazanie szpiega +2 / −1. Odgadnięcie miejsca +3 / −1.</p>
           <app-spy-scoring [deltas]="[-1, 2, 3]" />
@@ -126,6 +122,13 @@
                 {{ p.eliminated ? 'Przywróć' : 'Wyeliminuj' }}
               </button>
             </div>
+          }
+          <h3>Sekrety rundy</h3>
+          <button class="secondary" [disabled]="!state.connected()" (click)="spy.reveal()">
+            {{ g.revealedRound ? 'Ukryj role i miejsce' : 'Podejrzyj role i miejsce' }}
+          </button>
+          @if (g.revealedRound; as round) {
+            <app-spy-round-summary [summary]="round" />
           }
         </div>
         <div class="turn-actions">

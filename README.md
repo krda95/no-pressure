@@ -156,7 +156,7 @@ W ustawieniach dodajecie **gracza AI** do wybranej drużyny. AI na zmianę podpo
 Każdy dostaje tajną kartę. Zwykli gracze widzą to samo miejsce, a szpiedzy tylko informację, że są szpiegami. Zadawajcie sobie pytania i sprawdźcie, kto kręci.
 
 <p>
-  <img src="docs/screenshots/szpieg-ustawienia.png" width="23%" alt="Ustawienia Szpiega: liczba rund i szpiegów w każdej drużynie">
+  <img src="docs/screenshots/szpieg-ustawienia.png" width="23%" alt="Ustawienia Szpiega: liczba rund i szpiegów">
   <img src="docs/screenshots/szpieg-zakryta.png" width="23%" alt="Zakryta karta gracza">
   <img src="docs/screenshots/szpieg-miejsce.png" width="23%" alt="Odsłonięta karta zwykłego gracza z miejscem Wesele">
   <img src="docs/screenshots/szpieg-rola.png" width="23%" alt="Odsłonięta karta z napisem Jesteś szpiegiem">
@@ -171,7 +171,7 @@ Administrator przyznaje punkty, cofa pomyłki i oznacza, kto odpadł. Gdy też g
 
 <p>
   <img src="docs/screenshots/szpieg-prowadzacy.png" width="30%" alt="Panel administratora: punktacja drużyn i lista uczestników rundy">
-  <img src="docs/screenshots/szpieg-pytania.png" width="30%" alt="Lista 20 proponowanych pytań">
+  <img src="docs/screenshots/szpieg-pytania.png" width="30%" alt="Lista proponowanych pytań">
   <img src="docs/screenshots/szpieg-podsumowanie.png" width="30%" alt="Podsumowanie rundy z ujawnionym miejscem i rolami">
 </p>
 

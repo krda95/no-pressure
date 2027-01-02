@@ -118,7 +118,7 @@ Przed rozpoczęciem gry AI przygotowuje osobny zestaw 10 pytań na każde hasło
 - Pytania nie powtarzają się między rundami jednej gry. Backend odrzuca duplikaty tekstowe; zróżnicowanie treści zapewnia instrukcja generowania.
 - Zestaw pozostaje taki sam przez rundę, także po ponownym połączeniu.
 - Propozycje widzą administrator oraz aktualny pytający. Mogą korzystać z nich dowolnie lub zadawać własne pytania ustnie.
-- „Następne pytanie” przesuwa kolejkę pytających; nie wybiera pytania z listy ani odpowiadającego.
+- „Następny pytający” przesuwa kolejkę pytających; nie wybiera pytania z listy ani odpowiadającego.
 - Nie generujemy treści podczas rundy. Wykorzystanie listy nie kończy rundy.
 - Nie zapisujemy treści wypowiedzianych pytań ani odpowiedzi.
 
@@ -127,7 +127,7 @@ Przed rozpoczęciem gry AI przygotowuje osobny zestaw 10 pytań na każde hasło
 Po rozpoczęciu każdej rundy backend:
 
 1. Wybiera kolejną lokalizację z wygenerowanej puli.
-2. Losuje skonfigurowaną łączną liczbę szpiegów spośród wszystkich uczestników, bez podziału na drużyny.
+2. Losuje skonfigurowaną łączną liczbę szpiegów spośród uczestników, którzy nie opuścili pokoju, bez podziału na drużyny. Jeśli zostało ich mniej niż ustawionych szpiegów, liczba szpiegów spada do liczby obecnych. Chwilowa utrata połączenia nie wyklucza z losowania.
 3. Przydziela pozostałym graczom rolę Regular Player.
 4. Przywraca wszystkich zawodników wyeliminowanych w poprzedniej rundzie.
 5. Udostępnia każdemu graczowi jego prywatną kartę.
@@ -142,10 +142,10 @@ Punktacja drużyn nie jest resetowana.
 - W trybie „Gram i prowadzę” drużyny pytają naprzemiennie. Każda ma osobną, ustaloną na początku gry kolejkę osób.
 - W drużynie każdy uprawniony gracz pyta przed ponownym obiegiem. Mniejsza drużyna rozpoczyna swój kolejny obieg niezależnie od większej.
 - Kolejka trwa między hasłami, bez resetu do administratora. Role szpiegów nie wpływają na kolejność pytania.
-- Wyeliminowane osoby są pomijane. Jeżeli cała drużyna odpadła, pyta druga. Jeżeli odpadli wszyscy, aplikacja pokazuje brak aktywnego pytającego; administrator nadal może zakończyć rundę lub przywrócić gracza.
-- W trybie „Tylko prowadzę” pytania zadaje wyłącznie administrator.
+- Wyeliminowane osoby i te, które opuściły pokój, są pomijane. Przywrócenie omyłkowo wyeliminowanego pytającego oddaje mu kolej, dopóki nie padło następne pytanie. Jeżeli cała drużyna odpadła, pyta druga. Jeżeli odpadli wszyscy, aplikacja pokazuje brak aktywnego pytającego; administrator nadal może zakończyć rundę lub przywrócić gracza.
+- W trybie „Tylko prowadzę” pytania zadaje wyłącznie administrator, więc przycisk „Następny pytający” jest ukryty.
 - Pytający sam wybiera ustnie odpowiadającego; nie może pytać siebie. Aplikacja nie wybiera ani nie przechowuje odpowiadającego.
-- Po odpowiedzi aktualny pytający lub administrator naciska „Następne pytanie”. Równoczesne kliknięcia przesuwają kolejkę tylko raz.
+- Po odpowiedzi aktualny pytający lub administrator naciska „Następny pytający”. Równoczesne kliknięcia przesuwają kolejkę tylko raz.
 - Nie ma timera ani limitu pytań. Rozmowa odbywa się na głos.
 
 ## 9. Wskazanie szpiega
@@ -240,7 +240,7 @@ Widok gracza powinien zawierać wyłącznie:
 - Prywatną kartę z lokalizacją lub informacją „You are a Spy”.
 - Status uczestnictwa w rundzie.
 
-Aktualny pytający widzi 10 propozycji i przycisk „Następne pytanie”. Pozostali widzą informację, kto pyta.
+Aktualny pytający widzi 10 propozycji i przycisk „Następny pytający”. Pozostali widzą informację, kto pyta.
 
 ### Eliminated Player View
 
@@ -274,7 +274,7 @@ Lista uczestników zawierająca:
 - Przycisk Eliminate dla aktywnych graczy.
 - Przycisk Restore dla wyeliminowanych graczy.
 
-Lista domyślnie nie ujawnia ról. Osobny przycisk „Podejrzyj role i miejsce” pobiera i odsłania sekrety tylko administratorowi. Może je ponownie ukryć. Nowa runda i przekazanie administracji nie przenoszą uprawnienia podglądu.
+Lista domyślnie nie ujawnia ról. Osobny przycisk „Podejrzyj role i miejsce” pobiera i odsłania sekrety tylko administratorowi. Grający administrator musi potwierdzić podgląd. Może je ponownie ukryć. Nowa runda i przekazanie administracji nie przenoszą uprawnienia podglądu.
 
 ### Suggested Questions
 

@@ -477,7 +477,9 @@ def test_generation_prepares_exactly_ten_unique_questions_per_round(rounds):
                 return Locations(locations=[f'Miejsce {i}' for i in range(request['count'])])
             assert 'Miejsce' not in data
             assert 'trzy' in instructions and 'dźwięki' in instructions
-            return Questions(questions=[f'Pytanie {i}?' for i in range(request['count'])])
+            assert request['count'] <= 30
+            start = len(request['excluded'])
+            return Questions(questions=[f'Pytanie {start + i}?' for i in range(request['count'])])
 
     _, questions, error = asyncio.run(generate_content(Provider(), dict(rounds=rounds, language='pl'), [], [], 1))
     assert error is None
@@ -493,3 +495,106 @@ def test_spies_can_all_be_in_one_team(monkeypatch):
     roles = r['game']['round']['roles']
     assert all(roles[pid] == 'spy' for pid in ('host', 'y1', 'y2'))
     assert all(roles[pid] == 'regular' for pid in ('r1', 'r2'))
+
+
+def test_failed_question_batch_keeps_finished_batches_and_retry_resumes():
+    class Provider:
+        broken = True
+        counts = []
+
+        async def structured(self, instructions, data, schema):
+            request = json.loads(data)
+            if schema is Locations:
+                return Locations(locations=[f'Miejsce {i}' for i in range(request['count'])])
+            start = len(request['excluded'])
+            self.counts.append(request['count'])
+            if self.broken and start == 60:
+                raise TimeoutError
+            return Questions(questions=[f'Pytanie {start + i}?' for i in range(request['count'])])
+
+    provider, config = Provider(), dict(rounds=10, language='pl')
+    locations, questions, error = asyncio.run(generate_content(provider, config, [], [], 2))
+    assert error and len(questions) == 60 and provider.counts == [30, 30, 30, 30]
+    provider.broken, provider.counts = False, []
+    _, questions, error = asyncio.run(generate_content(provider, config, locations, questions, 2))
+    assert not error and len(set(questions)) == 100 and provider.counts == [30, 10]
+
+
+def test_players_who_left_lose_the_turn_and_are_skipped_in_later_rounds(monkeypatch):
+    monkeypatch.setattr(spy.random, 'shuffle', lambda queue: None)
+    r = room()
+    act(r, 'spyNext')
+    act(r, 'spyQuestion', questionId=r['game']['question_id'])
+    assert r['game']['questioner'] == 'r1'
+    command(r, 'r1', {'action': 'leave'})
+    assert r['game']['questioner'] == 'y1'
+    question_id = r['game']['question_id']
+    command(r, 'y2', {'action': 'leave'})  # Somebody else leaving does not move the turn.
+    assert r['game']['question_id'] == question_id
+    act(r, 'spyEnd')
+    act(r, 'spyNext')
+    seen = set()
+    for _ in range(8):
+        seen.add(r['game']['questioner'])
+        act(r, 'spyQuestion', questionId=r['game']['question_id'])
+    assert seen == {'host', 'y1', 'r2'}
+
+
+def test_undoing_an_elimination_returns_the_turn_until_the_next_question(monkeypatch):
+    monkeypatch.setattr(spy.random, 'shuffle', lambda queue: None)
+    r = room()
+    act(r, 'spyNext')
+    act(r, 'spyPlayer', player='host', eliminated=True)
+    r = json.loads(json.dumps(r))
+    act(r, 'spyPlayer', player='host', eliminated=False)
+    order = []
+    for _ in range(4):
+        order.append(r['game']['questioner'])
+        act(r, 'spyQuestion', questionId=r['game']['question_id'])
+    assert order == ['host', 'r1', 'y1', 'r2']
+    assert r['game']['questioner'] == 'y2'
+    act(r, 'spyPlayer', player='y2', eliminated=True)
+    act(r, 'spyQuestion', questionId=r['game']['question_id'])
+    current = r['game']['questioner']
+    act(r, 'spyPlayer', player='y2', eliminated=False)
+    assert r['game']['questioner'] == current != 'y2'
+
+
+def test_reveal_does_not_come_back_with_returned_administration():
+    r = room()
+    act(r, 'spyNext')
+    act(r, 'spyReveal', revealed=True)
+    command(r, 'host', dict(action='transfer', player='y1'))
+    command(r, 'y1', dict(action='transfer', player='host'))
+    assert 'revealedRound' not in e.snapshot(r, 'host')['game']
+
+
+def test_only_players_still_in_the_room_get_roles_in_the_next_round():
+    r = room(rounds=3)
+    r['game']['config']['spy_count'] = 4
+    act(r, 'spyNext')
+    for pid in ('y1', 'r1'):
+        command(r, pid, {'action': 'leave'})
+    r['players'][2]['connected'] = False  # A locked phone is not the same as leaving.
+    act(r, 'spyEnd')
+    assert len(r['game']['rounds'][0]['roles']) == 5
+    act(r, 'spyNext')
+    assert r['game']['round']['roles'] == dict.fromkeys(('host', 'y2', 'r2'), 'spy')
+    assert [p['id'] for p in e.snapshot(r, 'host')['game']['participants']] == ['host', 'y2', 'r2']
+    r['game']['config']['spy_count'] = 1
+    act(r, 'spyEnd')
+    act(r, 'spyNext')
+    assert list(r['game']['round']['roles'].values()).count('spy') == 1
+    act(r, 'spyEnd')
+    summary = e.snapshot(r, 'y2')['game']['summary']
+    assert [len(x['players']) for x in summary['spyRounds']] == [5, 3, 3]
+
+
+def test_round_cannot_start_when_every_participant_left():
+    r = room(False)
+    for pid in ('y1', 'y2', 'r1', 'r2'):
+        command(r, pid, {'action': 'leave'})
+    with pytest.raises(e.RuleError, match='opuścili'):
+        act(r, 'spyNext')
+    act(r, 'spyFinish')
+    assert r['game']['state'] == 'GAME_FINISHED'

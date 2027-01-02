@@ -383,6 +383,8 @@ def command(room, pid, msg):
             if g["state"] == "TURN_ACTIVE" and g["turn"]["player"] == pid:
                 e.pause(g, now)
             p.update(connected=False, left=True)
+            if spy.is_spy(g):
+                spy.player_left(room, pid)
         else:
             room["players"].remove(p)
         return "leave"
@@ -431,6 +433,8 @@ def command(room, pid, msg):
             g["turn"]["revealed"] = False
         if g:
             g["preview"] = False
+        if spy.is_spy(g) and g["round"]:
+            g["round"]["revealed_to"] = None
     elif action in ("team", "remove"):
         e.require(not g, "Lobby only")
         target = e.player(room, msg.get("player"))

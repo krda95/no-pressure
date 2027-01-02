@@ -11,8 +11,10 @@ export class SpyGame {
   private readonly ui = inject(RoomUi);
 
   locked = signal(false);
+  questionLocked = signal(false);
 
   private lockTimer?: ReturnType<typeof setTimeout>;
+  private questionLockTimer?: ReturnType<typeof setTimeout>;
 
   act(action: string, fields: Record<string, unknown> = {}) {
     const game = this.state.game();
@@ -26,11 +28,23 @@ export class SpyGame {
   }
 
   nextQuestion() {
+    // A double tap must not skip the next person in the queue.
+    if (this.questionLocked()) return;
+    this.questionLocked.set(true);
+    this.questionLockTimer = setTimeout(() => this.questionLocked.set(false), 600);
     this.act('spyQuestion', { questionId: this.state.game()?.questionId });
   }
 
   reveal() {
-    this.act('spyReveal', { revealed: !this.state.game()?.revealedRound });
+    const game = this.state.game();
+    if (!game) return;
+    const spoilsOwnRound = !game.revealedRound && game.participation === 'active';
+    if (
+      spoilsOwnRound &&
+      !confirm('Podejrzeć role i miejsce?\n\nGrasz w tej rundzie, więc poznasz wszystkie sekrety.')
+    )
+      return;
+    this.act('spyReveal', { revealed: !game.revealedRound });
   }
 
   score(team: Team, delta: number) {
@@ -64,5 +78,6 @@ export class SpyGame {
 
   destroy() {
     clearTimeout(this.lockTimer);
+    clearTimeout(this.questionLockTimer);
   }
 }

@@ -39,10 +39,10 @@ export const RULES = {
       'Przytrzymaj swoją kartę, aby ją odsłonić. Uważaj, kto patrzy.',
       'Gdy administrator gra, pytający zmieniają się naprzemiennie między drużynami. ' +
         'Każdy w drużynie pyta raz przed powtórzeniem kolejki. Kolejka trwa między hasłami. ' +
-        'Wyeliminowani są pomijani. Gdy administrator tylko prowadzi, wyłącznie on zadaje pytania.',
+        'Wyeliminowani i osoby, które opuściły pokój, są pomijani. Gdy administrator tylko prowadzi, wyłącznie on zadaje pytania.',
       'Pytający sam wybiera na głos, komu zadaje pytanie — nie może wybrać siebie. ' +
         'Może skorzystać z propozycji lub zadać własne pytanie. Odpowiadaj tak, żeby nie zdradzić miejsca.',
-      'Po odpowiedzi pytający lub administrator wybiera „Następne pytanie”.',
+      'Gdy administrator gra, po odpowiedzi on lub pytający wybiera „Następny pytający”.',
       'Przy każdym haśle losujemy od nowa ustaloną liczbę szpiegów spośród wszystkich uczestników. ' +
         'Wszyscy mogą być szpiegami. Role i miejsce pozostają tajne; administrator może je świadomie podejrzeć.',
       'Trafne wskazanie szpiega: +2. Pudło: −1.',

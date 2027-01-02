@@ -92,7 +92,7 @@ for (const me of ['host', 'y1', 'r1']) {
     snapshot.game!.config.admin_playing = true;
     if (me === 'r1') delete snapshot.game!.questions;
     const connection = await openRoom(page, snapshot);
-    const next = page.getByRole('button', { name: 'Następne pytanie', exact: true });
+    const next = page.getByRole('button', { name: 'Następny pytający', exact: true });
     await expect(page.getByRole('status')).toContainText('Pyta: Ania');
     if (me === 'r1') {
       await expect(next).toHaveCount(0);
@@ -130,6 +130,7 @@ test('spy only the organiser asks and admin reveal is explicit and can be hidden
   delete snapshot.game!.privateCard;
   const connection = await openRoom(page, snapshot);
   await expect(page.getByRole('status')).toContainText('Pytania zadaje prowadzący: Prowadzący');
+  await expect(page.getByRole('button', { name: 'Następny pytający', exact: true })).toHaveCount(0);
   await expect(
     page.getByRole('heading', { name: 'Runda 1 · Biblioteka', exact: true }),
   ).toHaveCount(0);
@@ -167,4 +168,36 @@ test('revolver shows distinct partners in the active and upcoming pair', async (
     'Ania',
   ]);
   await expect(page.locator('.revolver-next')).toContainText(/Jan.*Ola/);
+});
+
+test('spy next questioner ignores a double tap even after the new state arrives', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const snapshot = room('spy', 'ROUND_ACTIVE');
+  snapshot.game!.config.admin_playing = true;
+  const connection = await openRoom(page, snapshot);
+  const next = page.getByRole('button', { name: 'Następny pytający', exact: true });
+  await next.click();
+  snapshot.game!.questioner = 'r1';
+  snapshot.game!.questionId = 'question-2';
+  connection.push(snapshot);
+  await expect(page.getByRole('status')).toContainText('Pyta: Ola');
+  await expect(next).toBeDisabled();
+  expect(connection.messages).toHaveLength(1);
+  await page.clock.runFor(600);
+  await expect(next).toBeEnabled();
+});
+
+test('spy playing administrator must confirm before peeking at the secrets', async ({ page }) => {
+  const snapshot = room('spy', 'ROUND_ACTIVE');
+  snapshot.game!.config.admin_playing = true;
+  const connection = await openRoom(page, snapshot);
+  const reveal = page.getByRole('button', { name: 'Podejrzyj role i miejsce', exact: true });
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await reveal.click();
+  expect(connection.messages).toEqual([]);
+  page.once('dialog', (dialog) => dialog.accept());
+  await reveal.click();
+  expect(connection.messages.at(-1)).toMatchObject({ action: 'spyReveal', revealed: true });
 });
