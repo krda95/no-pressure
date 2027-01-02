@@ -22,6 +22,15 @@ export class TimedGame {
 
   private reviewLockTimer?: ReturnType<typeof setTimeout>;
 
+  // The scoring buttons appear where the start button was held a moment ago, and the
+  // second tap of a double tap must not resolve the card that has just arrived.
+  scoringLocked = signal(false);
+
+  private scoringLockTimer?: ReturnType<typeof setTimeout>;
+
+  // The card that was on screen when the current press began.
+  private pressedContext: string | null = null;
+
   pending = signal<{ cardId: string; outcome: string } | null>(null);
 
   private pendingTimer?: ReturnType<typeof setTimeout>;
@@ -64,6 +73,17 @@ export class TimedGame {
 
   swipeResolve(event: CardSwipe) {
     if (this.canSwipe() && event.context === this.swipeContext()) this.resolve(event.outcome);
+  }
+
+  scoringPressed() {
+    this.pressedContext = this.scoringLocked() ? null : this.swipeContext();
+  }
+
+  // Releasing the finger that held the start button also clicks whatever is now underneath,
+  // so a click counts only if its press began on this card. Keyboard clicks have no press.
+  isDeliberate(event: MouseEvent) {
+    if (this.scoringLocked()) return false;
+    return event.detail === 0 || this.pressedContext === this.swipeContext();
   }
 
   resolve(outcome: string, team?: Team) {
@@ -187,9 +207,20 @@ export class TimedGame {
       previous?.state === 'TURN_ACTIVE'
     )
       this.lockReview();
+    if (previous && next?.state === 'TURN_ACTIVE') {
+      if (previous.turn?.id !== next.turn?.id) this.lockScoring(1000);
+      else if (previous.turn?.cardId !== next.turn?.cardId) this.lockScoring(400);
+    }
     const phaseChanged = previous?.turn?.id !== next?.turn?.id || previous?.state !== next?.state;
     if (phaseChanged || this.tenTarget() === this.serverTurnPoints()) this.clearScoreTarget();
     if (this.pending() && next?.turn?.cardId !== this.pending()?.cardId) this.clearPending();
+  }
+
+  private lockScoring(duration: number) {
+    this.pressedContext = null;
+    this.scoringLocked.set(true);
+    clearTimeout(this.scoringLockTimer);
+    this.scoringLockTimer = setTimeout(() => this.scoringLocked.set(false), duration);
   }
 
   private lockReview() {
@@ -206,6 +237,7 @@ export class TimedGame {
   destroy() {
     clearTimeout(this.tenTargetTimer);
     clearTimeout(this.reviewLockTimer);
+    clearTimeout(this.scoringLockTimer);
     clearTimeout(this.pendingTimer);
   }
 }

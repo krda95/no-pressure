@@ -142,3 +142,82 @@ test('skipping asks for confirmation only when the player is online', async ({ p
   await skip.click();
   expect(connection.messages).toHaveLength(2);
 });
+
+test.describe('starting a turn by touch', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [game, me] of [
+    ['taboo', 'y1'],
+    ['taboo', 'host'],
+    ['letter', 'y1'],
+    ['ten_seconds', 'host'],
+  ] as const)
+    for (const releaseAfter of [150, 1300])
+      test(`${game} ${me}: finger released after ${releaseAfter} ms never scores the first card`, async ({
+        page,
+      }) => {
+        const connection = await openRoom(page, room(game, 'READY', me));
+        const cdp = await page.context().newCDPSession(page);
+        const finger = (type: 'touchStart' | 'touchEnd', x = 0, y = 0) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: type === 'touchStart' ? [{ x, y }] : [],
+          });
+        const start = (await page.locator('.turn-start .hold-button').boundingBox())!;
+        // Press exactly where the scoring button is going to appear.
+        const active = room(game, 'TURN_ACTIVE', me);
+        active.game!.turn!.remaining = 60;
+        active.game!.turn!.deadline = Date.now() / 1000 + 60;
+        await finger('touchStart', start.x + start.width / 2, start.y + 8);
+        await expect.poll(() => connection.messages.map((m) => m.action)).toEqual(['start']);
+        connection.push(active);
+        const score = page.locator('.turn-actions .correct');
+        await expect(score).toBeDisabled();
+        await page.waitForTimeout(releaseAfter);
+        await finger('touchEnd');
+        await page.waitForTimeout(100);
+        expect(connection.messages).toHaveLength(1);
+        await expect(score).toBeEnabled();
+        await score.tap();
+        expect(connection.messages).toHaveLength(2);
+      });
+});
+
+for (const me of ['y1', 'host'])
+  test(`a double tap by ${me} resolves only the card that was on screen`, async ({ page }) => {
+    await page.clock.install();
+    const snapshot = room('taboo', 'TURN_ACTIVE', me);
+    const connection = await openRoom(page, snapshot);
+    const score = page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true });
+    const box = (await score.boundingBox())!;
+    const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await tap();
+    snapshot.game!.turn!.cardId = 'card-2';
+    snapshot.game!.turn!.card = { id: 'card-2', word: 'Rower', forbidden_words: ['Koło'] };
+    connection.push(snapshot);
+    await expect(page.getByRole('heading', { name: 'Rower', exact: true })).toBeVisible();
+    await tap();
+    expect(connection.messages.map((m) => m.cardId)).toEqual(['card-1']);
+    await expect(score).toBeDisabled();
+    await page.clock.runFor(400);
+    await expect(score).toBeEnabled();
+    await score.click();
+    expect(connection.messages.map((m) => m.cardId)).toEqual(['card-1', 'card-2']);
+  });
+
+test('a press begun on the previous card does not resolve the next one', async ({ page }) => {
+  await page.clock.install();
+  const snapshot = room('taboo', 'TURN_ACTIVE');
+  const connection = await openRoom(page, snapshot);
+  const score = page.getByRole('button', { name: '✓ Zgadnięte +1', exact: true });
+  await score.hover();
+  await page.mouse.down();
+  // The other person resolves the card while this finger is still down.
+  snapshot.game!.turn!.cardId = 'card-2';
+  connection.push(snapshot);
+  await expect(score).toBeDisabled();
+  await page.clock.runFor(400);
+  await expect(score).toBeEnabled();
+  await page.mouse.up();
+  expect(connection.messages).toEqual([]);
+});

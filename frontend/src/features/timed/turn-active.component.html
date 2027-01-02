@@ -39,7 +39,10 @@
         <h1>{{ c.word }}</h1>
       </div>
     }
-    <div [class.turn-actions]="state.admin() && g.state === 'TURN_ACTIVE'">
+    <div
+      [class.turn-actions]="state.admin() && g.state === 'TURN_ACTIVE'"
+      (pointerdown)="timed.scoringPressed()"
+    >
       <div class="ten-count" role="status" aria-live="polite">
         Odpowiedzi:
         @for (n of [timed.turnPoints()]; track n) {
@@ -49,8 +52,8 @@
       @if (state.admin() && g.state === 'TURN_ACTIVE') {
         <button
           class="correct ten-award"
-          [disabled]="!state.connected() || state.remaining() === 0"
-          (click)="timed.tenScore(1)"
+          [disabled]="!state.connected() || state.remaining() === 0 || timed.scoringLocked()"
+          (click)="timed.isDeliberate($event) && timed.tenScore(1)"
         >
           +1 <small>Zalicz odpowiedź</small>
         </button>
@@ -72,7 +75,7 @@
       <div
         class="swipe-card"
         appSwipeCard
-        [swipeEnabled]="timed.canSwipe()"
+        [swipeEnabled]="timed.canSwipe() && !timed.scoringLocked()"
         [swipeContext]="timed.swipeContext()"
         (swiped)="timed.swipeResolve($event)"
       >
@@ -139,7 +142,7 @@
       }
     </div>
     @if (g.state === 'TURN_ACTIVE' && g.turn?.cardId && (state.active() || state.admin())) {
-      <div class="turn-actions">
+      <div class="turn-actions" (pointerdown)="timed.scoringPressed()">
         @if (g.config.mode === 'all') {
           <p class="scoring-question">Kto odgadł hasło?</p>
           <div class="field-grid team-awards">
@@ -147,8 +150,8 @@
               <button
                 class="action team-award"
                 [class]="t"
-                [disabled]="!!timed.pending()"
-                (click)="timed.resolve('correct', t)"
+                [disabled]="!!timed.pending() || timed.scoringLocked()"
+                (click)="timed.isDeliberate($event) && timed.resolve('correct', t)"
               >
                 <b>Zgadli {{ display.label(t) }} · +1</b>
                 @if (state.myTeam() === t) {
@@ -158,17 +161,25 @@
             }
           </div>
         } @else {
-          <button class="correct" [disabled]="!!timed.pending()" (click)="timed.resolve('correct')">
+          <button
+            class="correct"
+            [disabled]="!!timed.pending() || timed.scoringLocked()"
+            (click)="timed.isDeliberate($event) && timed.resolve('correct')"
+          >
             ✓ Zgadnięte +1
           </button>
         }
         <div class="field-grid">
-          <button class="secondary" [disabled]="!!timed.pending()" (click)="timed.resolve('skip')">
+          <button
+            class="secondary"
+            [disabled]="!!timed.pending() || timed.scoringLocked()"
+            (click)="timed.isDeliberate($event) && timed.resolve('skip')"
+          >
             Pomiń −1</button
           ><button
             class="danger"
-            [disabled]="!!timed.pending()"
-            (click)="timed.resolve('violation')"
+            [disabled]="!!timed.pending() || timed.scoringLocked()"
+            (click)="timed.isDeliberate($event) && timed.resolve('violation')"
           >
             Naruszenie −1
           </button>
